@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hero Roster - Superhero Battle Sim</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .roster-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+
+        .roster-card {
+            background: var(--card-bg);
+            border: var(--border-width) solid #000;
+            padding: 1rem;
+            text-align: center;
+            box-shadow: 10px 10px 0px var(--primary);
+            transition: transform 0.2s;
+        }
+
+        .roster-card:hover {
+            transform: scale(1.05);
+        }
+
+        .roster-card img {
+            width: 100%;
+            height: 300px;
+            object-fit: cover;
+            border: 4px solid #000;
+            margin-bottom: 1rem;
+        }
+
+        .roster-card h3 {
+            font-family: var(--comic-font);
+            font-size: 2rem;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+
+        .nav-links {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .nav-links a {
+            color: var(--primary);
+            font-family: var(--comic-font);
+            font-size: 1.5rem;
+            text-decoration: none;
+            margin: 0 1rem;
+            border-bottom: 2px solid transparent;
+        }
+
+        .nav-links a:hover {
+            border-bottom: 2px solid var(--primary);
+        }
+
+        #search-roster {
+            width: 100%;
+            padding: 1rem;
+            font-size: 1.2rem;
+            border: 4px solid #000;
+            margin-bottom: 2rem;
+        }
+
+        .tier-badge {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: #333;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            z-index: 10;
+        }
+
+        .tier-badge.street {
+            background-color: #4CAF50;
+        }
+
+        /* Green */
+        .tier-badge.global {
+            background-color: #2196F3;
+        }
+
+        /* Blue */
+        .tier-badge.cosmic {
+            background-color: #FF9800;
+        }
+
+        /* Orange */
+        .tier-badge.god {
+            background-color: #F44336;
+        }
+
+        /* Red */
+
+        .feats-section {
+            margin-top: 1rem;
+            font-size: 0.9rem;
+            text-align: left;
+            background-color: rgba(0, 0, 0, 0.1);
+            padding: 0.5rem;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>Hero Roster</h1>
+            <div class="nav-links">
+                <a href="/">1v1 Battle</a>
+                <a href="/arena">Battle Arena</a>
+                <a href="/team-battle">Team Battle</a>
+                <a href="/roster">Official Roster</a>
+                <a href="/archive">My Archive (OCs)</a>
+                <a href="/creator">Character Creator</a>
+                <a href="/analytics">Analytics Hub</a>
+                <a href="/about">About & Stats</a>
+            </div>
+        </header>
+
+        <input type="text" id="search-roster" placeholder="Search the archives for a hero..." oninput="filterRoster()">
+
+        <div class="roster-grid" id="roster-container">
+            <!-- Roster items will be loaded here -->
+        </div>
+    </div>
+
+    <script>
+        let allHeroes = [];
+        let filteredHeroes = [];
+        let currentIndex = 0;
+        const PAGE_SIZE = 24;
+
+        function getTierClass(tier) {
+            if (tier.includes("Street")) return "street";
+            if (tier.includes("Global")) return "global";
+            if (tier.includes("Herald")) return "cosmic";
+            return "god";
+        }
+
+        async function loadRoster() {
+            const res = await fetch('/api/all-heroes');
+            allHeroes = await res.json();
+            filteredHeroes = [...allHeroes];
+            displayNextBatch();
+        }
+
+        function displayNextBatch() {
+            const container = document.getElementById('roster-container');
+            const batch = filteredHeroes.slice(currentIndex, currentIndex + PAGE_SIZE);
+
+            batch.forEach(hero => {
+                const card = document.createElement('div');
+                card.className = 'roster-card';
+                card.innerHTML = `
+                    <div style="position:relative; background:#111; min-height:350px; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+                        <img src="${hero.image_url}" loading="lazy" 
+                             style="width:100%; height:100%; object-fit:cover;"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                        <div class="image-fallback" style="display:none; text-align:center; padding:20px;">
+                            <div style="font-size:3rem;">👤</div>
+                            <p style="font-size:0.8rem; color:var(--primary)">Image Not Available<br>${hero.publisher}</p>
+                        </div>
+                        <div class="tier-badge tier-${getTierClass(hero.tier)}">${hero.tier}</div>
+                    </div>
+                    <h3>${hero.name}</h3>
+                    <div class="stats-grid">
+                        <div class="stat-item">Int: ${hero.intelligence}</div>
+                        <div class="stat-item">Str: ${hero.strength}</div>
+                        <div class="stat-item">Spd: ${hero.speed}</div>
+                        <div class="stat-item">Dur: ${hero.durability}</div>
+                        <div class="stat-item">Pwr: ${hero.power}</div>
+                        <div class="stat-item">Cbt: ${hero.combat}</div>
+                    </div>
+                    ${hero.feats ? `<div class="feats-section"><strong>KEY FEATS:</strong> ${hero.feats}</div>` : ''}
+                    <div style="margin-top:10px; font-size:0.8rem; color:var(--text-muted)">Simulation Wins: ${hero.wins || 0}</div>
+                `;
+                container.appendChild(card);
+            });
+
+            currentIndex += PAGE_SIZE;
+
+            // Re-observe the sentinel if we're not at the end
+            if (currentIndex < filteredHeroes.length) {
+                observer.observe(document.getElementById('sentinel'));
+            }
+        }
+
+        // Debounce search
+        let searchTimeout;
+        function filterRoster() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                const query = document.getElementById('search-roster').value.toLowerCase();
+                filteredHeroes = allHeroes.filter(h => h.name.toLowerCase().includes(query));
+
+                // Reset display
+                currentIndex = 0;
+                document.getElementById('roster-container').innerHTML = '';
+                displayNextBatch();
+            }, 300);
+        }
+
+        // Lazy load observer
+        const observer = new IntersectionObserver((entries) => {
+            if (entries[0].isIntersecting) {
+                observer.unobserve(entries[0].target); // Unobserve while loading
+                if (currentIndex < filteredHeroes.length) {
+                    displayNextBatch();
+                }
+            }
+        }, { threshold: 0.1 });
+
+        // Add sentinel div to the end of container
+        const sentinel = document.createElement('div');
+        sentinel.id = 'sentinel';
+        sentinel.style.height = '10px';
+        sentinel.style.width = '100%';
+        document.querySelector('.container').appendChild(sentinel);
+
+        loadRoster();
+    </script>
+</body>
+
+</html>

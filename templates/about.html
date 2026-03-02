@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About - Superhero Battle Sim</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .about-section {
+            background: var(--card-bg);
+            border: var(--border-width) solid #000;
+            padding: 3rem;
+            box-shadow: 15px 15px 0px var(--primary);
+            margin-top: 2rem;
+            line-height: 1.6;
+        }
+
+        .about-section h2 {
+            font-family: var(--comic-font);
+            font-size: 3rem;
+            color: var(--primary);
+            margin-bottom: 1.5rem;
+            border-bottom: 4px solid var(--accent);
+            display: inline-block;
+        }
+
+        .stat-explainer {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+
+        .explainer-card {
+            background: #222;
+            border-left: 10px solid var(--primary);
+            padding: 1.5rem;
+        }
+
+        .explainer-card h3 {
+            font-family: var(--comic-font);
+            font-size: 2rem;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+
+        .explainer-card p {
+            font-size: 1.1rem;
+            color: #eee;
+        }
+
+        .mechanics-box {
+            margin-top: 3rem;
+            background: var(--danger);
+            color: #fff;
+            padding: 2rem;
+            border: 4px solid #000;
+            transform: rotate(-1deg);
+        }
+
+        .mechanics-box h3 {
+            font-family: var(--comic-font);
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>Mission Intelligence</h1>
+            <div class="nav-links">
+                <a href="/">1v1 Battle</a>
+                <a href="/arena">Battle Arena</a>
+                <a href="/team-battle">Team Battle</a>
+                <a href="/roster">Official Roster</a>
+                <a href="/archive">My Archive (OCs)</a>
+                <a href="/creator">Character Creator</a>
+                <a href="/analytics">Analytics Hub</a>
+                <a href="/about">About & Stats</a>
+            </div>
+        </header>
+
+        <main class="about-section">
+            <h2>The 6 core powerstats</h2>
+            <p>Every hero in our database is analyzed across six primary vectors. These stats are scored from 1
+                (Civilian Level) to 100 (Unfathomable Power).</p>
+
+            <div class="stat-explainer">
+                <div class="explainer-card">
+                    <h3>INTELLIGENCE (Int)</h3>
+                    <p>Measures tactical mastery, engineering genius, and strategic foresight. High INT heroes can
+                        predict enemy moves and exploit weaknesses like Kryptonite.</p>
+                </div>
+                <div class="explainer-card">
+                    <h3>STRENGTH (Str)</h3>
+                    <p>Raw physical lifting and striking capacity. Used to calculate impact forces. If Strength
+                        significantly exceeds a target's Durability, Structural failure occurs.</p>
+                </div>
+                <div class="explainer-card">
+                    <h3>SPEED (Spd)</h3>
+                    <p>Movement and reaction velocity. High SPEED allows for "Speed Blitz" attacks where the defender is
+                        mathematically unable to react in time.</p>
+                </div>
+                <div class="explainer-card">
+                    <h3>DURABILITY (Dur)</h3>
+                    <p>Structural integrity and regenerative capacity. This is the defensive counterpart to Strength.
+                        Higher scores mean less damage taken from physical blows.</p>
+                </div>
+                <div class="explainer-card">
+                    <h3>POWER (Pwr)</h3>
+                    <p>Special energy output, magical potency, or reality-warping scaling. Represents non-physical
+                        threats and environmental manipulation.</p>
+                </div>
+                <div class="explainer-card">
+                    <h3>COMBAT (Cbt)</h3>
+                    <p>Hand-to-hand proficiency and battlefield experience. Used to dodge attacks and counter superior
+                        speed. 90+ represents world-class martial mastery.</p>
+                </div>
+            </div>
+
+            <div class="mechanics-box">
+                <h3>The Battle Logic Engine</h3>
+                <p>Victory is not random. Our simulator uses a real-time mathematical model that compares specific
+                    attributes. A hero with 100 Speed will "Blitz" a hero with 40 Combat before they can even blink. A
+                    hero with 100 Strength will structurally dismantle a hero with 20 Durability. Environment (Space,
+                    Underwater) also applies factual modifiers to these base scores.</p>
+            </div>
+        </main>
+    </div>
+</body>
+
+</html>

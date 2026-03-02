@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Battle - Superhero Battle Sim</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .team-setup {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            gap: 2rem;
+        }
+
+        .team-list {
+            min-height: 100px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px dashed #444;
+            padding: 10px;
+            margin-top: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .team-member {
+            background: var(--primary);
+            color: #000;
+            padding: 5px 10px;
+            border: 2px solid #000;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .remove-member {
+            cursor: pointer;
+            background: #000;
+            color: #fff;
+            padding: 2px 6px;
+            font-size: 0.8rem;
+        }
+
+        .nav-links {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .nav-links a {
+            color: var(--primary);
+            font-family: var(--comic-font);
+            font-size: 1.5rem;
+            text-decoration: none;
+            margin: 0 1rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>Team Battle Mode</h1>
+            <div class="nav-links">
+                <a href="/">1v1 Battle</a>
+                <a href="/arena">Battle Arena</a>
+                <a href="/team-battle">Team Battle</a>
+                <a href="/roster">Official Roster</a>
+                <a href="/archive">My Archive (OCs)</a>
+                <a href="/creator">Character Creator</a>
+                <a href="/analytics">Analytics Hub</a>
+                <a href="/about">About & Stats</a>
+            </div>
+        </header>
+
+        <main class="team-setup">
+            <!-- Team A -->
+            <div class="hero-selector">
+                <h2 style="font-family:var(--comic-font); color:var(--primary); font-size:2rem;">TEAM ALPHA</h2>
+                <div class="search-container">
+                    <input type="text" id="teamA-search" placeholder="Add to Alpha..." autocomplete="off">
+                    <div class="results-dropdown" id="teamA-results"></div>
+                </div>
+                <div class="team-list" id="teamA-list"></div>
+            </div>
+
+            <!-- VS Divider -->
+            <div class="vs-divider">
+                <div class="vs-circle">VS</div>
+                <select id="situation" class="fight-btn situation-select">
+                    <option value="Neutral">Neutral Ground</option>
+                    <option value="Urban">Urban City</option>
+                    <option value="Underwater">Underwater Deep</option>
+                    <option value="Space">Outer Space</option>
+                </select>
+                <button id="start-team-battle" class="fight-btn">Assemble!</button>
+            </div>
+
+            <!-- Team B -->
+            <div class="hero-selector">
+                <h2 style="font-family:var(--comic-font); color:var(--accent); font-size:2rem;">TEAM BETA</h2>
+                <div class="search-container">
+                    <input type="text" id="teamB-search" placeholder="Add to Beta..." autocomplete="off">
+                    <div class="results-dropdown" id="teamB-results"></div>
+                </div>
+                <div class="team-list" id="teamB-list"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Results Overlay (Shared with 1v1 style) -->
+    <div id="battle-overlay">
+        <div class="battle-result-card">
+            <button class="top-close-btn"
+                onclick="document.getElementById('battle-overlay').style.display='none'">X</button>
+            <h2 class="winner-banner">THE WINNER IS: <span id="winner-name">...</span></h2>
+            <div class="victory-reason">
+                <p id="victory-reason-text">Analyzing team dynamics...</p>
+            </div>
+            <div class="battle-log" id="battle-log"></div>
+            <button class="close-btn"
+                onclick="document.getElementById('battle-overlay').style.display='none'">Dismiss</button>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/team_battle.js') }}"></script>
+</body>
+
+</html>

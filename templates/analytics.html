@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics Hub - Superhero Battle Sim</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>Analytics Hub</h1>
+            <p class="subtitle">Community Combat Trends & Statistical Leaders</p>
+            <div class="nav-links">
+                <a href="/">1v1 Battle</a>
+                <a href="/arena">Battle Arena</a>
+                <a href="/team-battle">Team Battle</a>
+                <a href="/roster">Official Roster</a>
+                <a href="/archive">My Archive (OCs)</a>
+                <a href="/creator">Character Creator</a>
+                <a href="/analytics">Analytics Hub</a>
+                <a href="/about">About & Stats</a>
+            </div>
+        </header>
+
+        <main>
+            <div class="analytics-grid">
+                <!-- Top Winners -->
+                <div class="analytics-card">
+                    <h2
+                        style="font-family:var(--comic-font); border-bottom:3px solid var(--primary); padding-bottom:10px;">
+                        TOP SIMULATION WINNERS</h2>
+                    <div id="top-winners-list" style="margin-top:1rem;">
+                        <!-- JS populated -->
+                        <p>Loading legends...</p>
+                    </div>
+                </div>
+
+                <!-- Recent Battles & Verdicts -->
+                <div class="analytics-card">
+                    <h2
+                        style="font-family:var(--comic-font); border-bottom:3px solid var(--accent); padding-bottom:10px;">
+                        RECENT COMMUNITY VERDICTS</h2>
+                    <div id="recent-battles-list" style="margin-top:1rem;">
+                        <!-- JS populated -->
+                        <p>Scanning battle archives...</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        async function loadAnalytics() {
+            const res = await fetch('/api/analytics');
+            const data = await res.json();
+
+            // Populate Top Winners
+            const winnersList = document.getElementById('top-winners-list');
+            winnersList.innerHTML = '';
+            data.top_winners.forEach((hero, index) => {
+                const item = document.createElement('div');
+                item.className = 'analytic-item';
+                item.innerHTML = `
+                    <span><strong>#${index + 1}</strong> ${hero.name}</span>
+                    <span class="win-count">${hero.wins} WINS</span>
+                `;
+                winnersList.appendChild(item);
+            });
+
+            // Populate Recent Battles
+            const recentList = document.getElementById('recent-battles-list');
+            recentList.innerHTML = '';
+            data.recent_battles.forEach(battle => {
+                const item = document.createElement('div');
+                item.className = 'analytic-item';
+                const totalVotes = battle.votes_agree + battle.votes_disagree;
+                const percent = totalVotes > 0 ? Math.round((battle.votes_agree / totalVotes) * 100) : 0;
+
+                item.innerHTML = `
+                    <div style="display:flex; flex-direction:column;">
+                        <span>${battle.hero1} vs ${battle.hero2}</span>
+                        <small style="color:var(--primary)">Winner: ${battle.winner}</small>
+                    </div>
+                    <div style="text-align:right;">
+                        <div style="font-size:0.8rem; color:var(--text-muted)">Accuracy Rating</div>
+                        <div class="win-count" style="color:${percent > 50 ? 'var(--primary)' : 'var(--accent)'}">${percent}%</div>
+                    </div>
+                `;
+                recentList.appendChild(item);
+            });
+        }
+
+        loadAnalytics();
+        // Refresh every 30 seconds
+        setInterval(loadAnalytics, 30000);
+    </script>
+</body>
+
+</html>

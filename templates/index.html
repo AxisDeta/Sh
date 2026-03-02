@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Superhero Battle Sim - Who Would Win?</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>Superhero Battle Sim</h1>
+            <p class="subtitle">Resolve the ultimate debate. Who is truly the strongest?</p>
+            <div class="nav-links">
+                <a href="/">1v1 Battle</a>
+                <a href="/arena">Battle Arena</a>
+                <a href="/team-battle">Team Battle</a>
+                <a href="/roster">Official Roster</a>
+                <a href="/archive">My Archive (OCs)</a>
+                <a href="/creator">Character Creator</a>
+                <a href="/analytics">Analytics Hub</a>
+                <a href="/about">About & Stats</a>
+            </div>
+        </header>
+
+        <main class="battle-setup">
+            <!-- Hero 1 Selection -->
+            <div class="hero-selector" id="hero1-container">
+                <div class="search-container">
+                    <input type="text" id="hero1-search" placeholder="Search Hero 1..." autocomplete="off">
+                    <div class="results-dropdown" id="hero1-results"></div>
+                </div>
+                <div class="hero-preview" id="hero1-preview">
+                    <img src="https://via.placeholder.com/250x350?text=Hero+1" alt="Hero 1">
+                    <h3 class="hero-name-display">- Select Hero -</h3>
+                    <div class="stats-grid">
+                        <div class="stat-item">Int: <span class="stat-val">-</span></div>
+                        <div class="stat-item">Str: <span class="stat-val">-</span></div>
+                        <div class="stat-item">Spd: <span class="stat-val">-</span></div>
+                        <div class="stat-item">Dur: <span class="stat-val">-</span></div>
+                        <div class="stat-item">Pwr: <span class="stat-val">-</span></div>
+                        <div class="stat-item">Cbt: <span class="stat-val">-</span></div>
+                    </div>
+                </div>
+                <div style="margin-top: 1rem; border-top: 1px solid #444; padding-top: 10px;">
+                    <label
+                        style="font-family:var(--comic-font); font-size:1.1rem; color:var(--text-muted); cursor:pointer; display:flex; align-items:center; gap:8px;">
+                        <input type="checkbox" id="hero1-swap" style="width:18px; height:18px;"> SWAP ALIGNMENT
+                    </label>
+                </div>
+            </div>
+
+            <!-- VS Divider -->
+            <div class="vs-divider">
+                <div class="vs-circle">VS</div>
+                <select id="situation" class="fight-btn situation-select">
+                    <option value="Neutral">Neutral Ground</option>
+                    <option value="Urban">Urban City</option>
+                    <option value="Underwater">Underwater Deep</option>
+                    <option value="Space">Outer Space</option>
+                </select>
+                <div
+                    style="display:flex; align-items:center; gap:10px; background:rgba(0,0,0,0.5); padding:10px; border:2px solid var(--primary);">
+                    <input type="checkbox" id="prep-time-toggle" style="width:25px; height:25px; cursor:pointer;">
+                    <label for="prep-time-toggle"
+                        style="font-family:var(--comic-font); font-size:1.2rem; cursor:pointer;">WITH PREP TIME</label>
+                </div>
+                <button id="start-battle" class="fight-btn">Fight!</button>
+            </div>
+
+            <!-- Hero 2 Selection -->
+            <div class="hero-selector" id="hero2-container">
+                <div class="search-container">
+                    <input type="text" id="hero2-search" placeholder="Search Hero 2..." autocomplete="off">
+                    <div class="results-dropdown" id="hero2-results"></div>
+                </div>
+                <div class="hero-preview" id="hero2-preview">
+                    <img src="https://via.placeholder.com/250x350?text=Hero+2" alt="Hero 2">
+                    <h3 class="hero-name-display">- Select Hero -</h3>
+                    <div class="stats-grid">
+                        <div class="stat-item">Int: <span class="stat-val">-</span></div>
+                        <div class="stat-item">Str: <span class="stat-val">-</span></div>
+                        <div class="stat-item">Spd: <span class="stat-val">-</span></div>
+                        <div class="stat-item">Dur: <span class="stat-val">-</span></div>
+                        <div class="stat-item">Pwr: <span class="stat-val">-</span></div>
+                        <div class="stat-item">Cbt: <span class="stat-val">-</span></div>
+                    </div>
+                </div>
+                <div style="margin-top: 1rem; border-top: 1px solid #444; padding-top: 10px;">
+                    <label
+                        style="font-family:var(--comic-font); font-size:1.1rem; color:var(--text-muted); cursor:pointer; display:flex; align-items:center; gap:8px;">
+                        <input type="checkbox" id="hero2-swap" style="width:18px; height:18px;"> SWAP ALIGNMENT
+                    </label>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Results Overlay -->
+    <div id="battle-overlay">
+        <div class="battle-result-card">
+            <button class="top-close-btn"
+                onclick="document.getElementById('battle-overlay').style.display='none'">X</button>
+            <h2 class="winner-banner">THE WINNER IS: <span id="winner-name">...</span></h2>
+
+            <div id="winner-img-container">
+                <img src="" id="winner-image"
+                    style="max-width: 100%; height: auto; max-height: 300px; border: 4px solid #000;">
+            </div>
+
+            <div class="victory-reason">
+                <p id="victory-reason-text">Calculating victory data...</p>
+                <div id="feats-display-container"
+                    style="margin-top: 15px; border-top: 1px solid #444; padding-top: 10px; text-align: left;">
+                    <div
+                        style="font-family: var(--comic-font); color: var(--primary); font-size: 1.1rem; margin-bottom: 5px;">
+                        📜 FACTUAL FEATS CONSIDERED:</div>
+                    <div id="h1-feats-box" class="feats-section" style="margin-bottom: 5px;"></div>
+                    <div id="h2-feats-box" class="feats-section"></div>
+                </div>
+            </div>
+
+            <div class="battle-log" id="battle-log">
+                <!-- Log entries added here -->
+            </div>
+
+            <div style="display: flex; justify-content: space-around; margin-top: 1rem; width:100%;">
+                <div>
+                    <p style="color: var(--text-muted)">H1 Power Level</p>
+                    <h3 id="hero1-final-score" style="color: var(--primary)">0</h3>
+                </div>
+                <div>
+                    <p style="color: var(--text-muted)">H2 Power Level</p>
+                    <h3 id="hero2-final-score" style="color: var(--accent)">0</h3>
+                </div>
+            </div>
+
+            <div class="community-poll"
+                style="margin-top: 1.5rem; padding-top: 15px; border-top: 2px dashed var(--primary);">
+                <h3 style="font-family:var(--comic-font); color:var(--accent); font-size:1.8rem;">COMMUNITY VERDICT</h3>
+                <div style="display: flex; gap: 20px; justify-content: center; margin-top: 10px;">
+                    <button class="fight-btn" id="btn-agree" style="font-size:1.1rem; padding:10px 20px;">ACCURATE
+                        [<span id="count-agree">0</span>]</button>
+                    <button class="fight-btn" id="btn-disagree"
+                        style="font-size:1.1rem; padding:10px 20px; background:var(--accent);">BLASPHEMY! [<span
+                            id="count-disagree">0</span>]</button>
+                </div>
+            </div>
+
+            <div style="margin-top:20px;">
+                <button class="fight-btn" id="btn-export-card"
+                    style="background:var(--primary); color:#000; width:100%; border:2px solid #000;">GENERATE COMBAT
+                    CARD</button>
+            </div>
+
+            <button class="close-btn" onclick="document.getElementById('battle-overlay').style.display='none'">New
+                Battle</button>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+
+</html>

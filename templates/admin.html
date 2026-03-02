@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arena Admin Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;700;900&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --primary: #ffde00;
+            --bg-dark: #000;
+            --card-bg: #1a1a1a;
+            --text-white: #fff;
+            --accent: #ff4d4d;
+            --comic-font: 'Bangers', cursive;
+        }
+
+        body {
+            background: #000 url('https://www.transparenttextures.com/patterns/stardust.png');
+            color: var(--text-white);
+            font-family: 'Inter', sans-serif;
+        }
+
+        .admin-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 30px;
+        }
+
+        .admin-panel {
+            background: var(--card-bg);
+            border: 4px solid #000;
+            padding: 30px;
+            border-radius: 0;
+            box-shadow: 15px 15px 0px var(--primary);
+            transition: all 0.2s;
+        }
+
+        .admin-panel:hover {
+            transform: translate(-5px, -5px);
+            box-shadow: 20px 20px 0px var(--primary);
+        }
+
+        .admin-panel h2 {
+            font-family: var(--comic-font);
+            font-size: 2.5rem;
+            color: var(--primary);
+            text-shadow: 3px 3px 0px var(--accent);
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            border-bottom: 4px solid #000;
+            padding-bottom: 15px;
+        }
+
+        .boss-form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .boss-form input,
+        .boss-form textarea {
+            background: #fff;
+            border: 3px solid #000;
+            color: #000;
+            padding: 12px;
+            font-weight: bold;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .boss-form input:focus,
+        .boss-form textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 5px 5px 0px var(--primary);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .stat-input {
+            width: 100%;
+        }
+
+        .create-boss-btn {
+            background: var(--primary);
+            color: #000;
+            border: 4px solid #000;
+            padding: 15px;
+            font-family: var(--comic-font);
+            font-size: 1.5rem;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.2s ease;
+            margin-top: 15px;
+            box-shadow: 8px 8px 0px var(--accent);
+        }
+
+        .create-boss-btn:hover {
+            transform: translate(-3px, -3px);
+            box-shadow: 11px 11px 0px var(--accent);
+        }
+
+        .boss-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .boss-card {
+            background: #000;
+            border: 3px solid #fff;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .boss-info {
+            flex: 1;
+        }
+
+        .boss-info h4 {
+            font-family: var(--comic-font);
+            font-size: 1.5rem;
+            color: var(--primary);
+            margin: 0;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .boss-stats {
+            font-size: 0.85rem;
+            color: #fff;
+            margin-top: 5px;
+            font-weight: bold;
+        }
+
+        .delete-boss-btn {
+            background: #ff0000;
+            color: #fff;
+            border: 3px solid #000;
+            padding: 8px 15px;
+            cursor: pointer;
+            font-family: var(--comic-font);
+            font-size: 1.2rem;
+            transition: all 0.2s ease;
+            box-shadow: 4px 4px 0px #000;
+        }
+
+        .delete-boss-btn:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0px #000;
+        }
+
+        .stats-section {
+            background: var(--card-bg);
+            border: 4px solid #000;
+            padding: 20px;
+            margin-top: 20px;
+            box-shadow: 10px 10px 0px var(--accent);
+        }
+
+        .stat-box {
+            background: #000;
+            border: 3px solid #fff;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+
+        .stat-label {
+            font-family: var(--comic-font);
+            color: var(--primary);
+            font-size: 1.2rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            color: #fff;
+            font-size: 2.5rem;
+            font-family: var(--comic-font);
+            text-shadow: 3px 3px 0px var(--accent);
+        }
+
+        .top-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 3px solid #000;
+            background: #111;
+        }
+
+        .top-item {
+            padding: 12px;
+            border-bottom: 2px solid #333;
+            font-weight: bold;
+        }
+
+        .top-item strong {
+            font-family: var(--comic-font);
+            color: var(--primary);
+            font-size: 1.2rem;
+            letter-spacing: 1px;
+        }
+
+        .logout-btn {
+            background: #ff0000;
+            color: #fff;
+            border: 4px solid #000;
+            padding: 10px 20px;
+            font-family: var(--comic-font);
+            font-size: 1.5rem;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 6px 6px 0px #000;
+            transition: all 0.2s;
+        }
+
+        .logout-btn:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 8px 8px 0px #000;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>👑 ARENA ADMIN DASHBOARD 👑</h1>
+            <div class="nav-links">
+                <a href="/">1v1 Battle</a>
+                <a href="/arena">Battle Arena</a>
+                <a href="/team-battle">Team Battle</a>
+                <a href="/roster">Official Roster</a>
+                <a href="/archive">My Archive</a>
+                <a href="/creator">Character Creator</a>
+                <a href="/analytics">Analytics Hub</a>
+                <a href="/admin" class="active">👑 ADMIN 👑</a>
+            </div>
+        </header>
+
+        <div class="admin-grid">
+            <!-- Boss Management Panel -->
+            <div class="admin-panel">
+                <h2>⚡ Create Arena Boss ⚡</h2>
+                <div class="boss-form">
+                    <input type="text" id="boss-name" placeholder="Boss Name" required>
+                    <input type="text" id="boss-image" placeholder="Image URL (optional)">
+
+                    <div class="stats-grid">
+                        <input type="number" id="boss-int" class="stat-input" placeholder="INT (0-100)" min="0"
+                            max="100">
+                        <input type="number" id="boss-str" class="stat-input" placeholder="STR (0-100)" min="0"
+                            max="100">
+                        <input type="number" id="boss-spd" class="stat-input" placeholder="SPD (0-100)" min="0"
+                            max="100">
+                        <input type="number" id="boss-dur" class="stat-input" placeholder="DUR (0-100)" min="0"
+                            max="100">
+                        <input type="number" id="boss-pwr" class="stat-input" placeholder="PWR (0-100)" min="0"
+                            max="100">
+                        <input type="number" id="boss-cbt" class="stat-input" placeholder="CBT (0-100)" min="0"
+                            max="100">
+                    </div>
+
+                    <textarea id="boss-feats" placeholder="Boss Feats (special abilities, powers...?)"
+                        style="width:100%; margin:8px 0; height:60px; padding:8px; background: rgba(0,200,255,0.05); border: 1px solid rgba(0,255,159,0.3); color:#00ff9f; font-family:inherit; border-radius:4px;"></textarea>
+                    <textarea id="boss-weaknesses" placeholder="Boss Weaknesses (vulnerabilities, limitations...)"
+                        style="width:100%; margin:8px 0; height:60px; padding:8px; background: rgba(255,107,107,0.05); border: 1px solid rgba(255,107,107,0.3); color:#ff6b6b; font-family:inherit; border-radius:4px;"></textarea>
+
+                    <button class="create-boss-btn" onclick="createBoss()">CREATE BOSS</button>
+                </div>
+
+                <h3 style="color: #00c8ff; margin-top: 30px; text-transform: uppercase;">Active Bosses</h3>
+                <div class="boss-list" id="boss-list"></div>
+            </div>
+
+            <!-- Statistics Panel -->
+            <div class="admin-panel">
+                <h2>📊 Arena Statistics 📊</h2>
+                <div class="stats-section">
+                    <div class="stat-box">
+                        <div class="stat-label">Total Arena Battles</div>
+                        <div class="stat-value" id="total-battles">-</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Registered Gladiators</div>
+                        <div class="stat-value" id="total-users">-</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Total Heroes Created</div>
+                        <div class="stat-value" id="total-heroes">-</div>
+                    </div>
+                </div>
+
+                <h3 style="color: #00ff9f; margin-top: 25px; text-transform: uppercase;">🏆 Top Heroes (by Experience)
+                </h3>
+                <div class="top-list" id="top-heroes"></div>
+
+                <h3 style="color: #00ff9f; margin-top: 25px; text-transform: uppercase;">💰 Richest Players</h3>
+                <div class="top-list" id="top-players"></div>
+
+                <button class="logout-btn" onclick="logout()">LOGOUT</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function init() {
+            const res = await fetch('/api/arena/me');
+            if (res.ok) {
+                const user = await res.json();
+                if (!user.is_admin) {
+                    alert('Access Denied: Admin Only');
+                    window.location.href = '/';
+                }
+                loadBosses();
+                loadStats();
+            } else {
+                window.location.href = '/arena';
+            }
+        }
+
+        async function createBoss() {
+            const name = document.getElementById('boss-name').value;
+            const intel = document.getElementById('boss-int').value;
+            const str = document.getElementById('boss-str').value;
+            const spd = document.getElementById('boss-spd').value;
+            const dur = document.getElementById('boss-dur').value;
+            const pwr = document.getElementById('boss-pwr').value;
+            const cbt = document.getElementById('boss-cbt').value;
+            const img = document.getElementById('boss-image').value;
+            const feats = document.getElementById('boss-feats').value;
+            const weaknesses = document.getElementById('boss-weaknesses').value;
+
+            if (!name || !intel || !str || !spd || !dur || !pwr || !cbt) {
+                alert('All stats required!');
+                return;
+            }
+
+            const data = {
+                name: name,
+                intelligence: parseInt(intel),
+                strength: parseInt(str),
+                speed: parseInt(spd),
+                durability: parseInt(dur),
+                power: parseInt(pwr),
+                combat: parseInt(cbt),
+                image_url: img || 'https://via.placeholder.com/250x350/1a0a2e/ff007f?text=' + encodeURIComponent(name),
+                feats: feats,
+                weaknesses: weaknesses
+            };
+
+            const res = await fetch('/api/admin/create-boss', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            const result = await res.json();
+            if (result.success) {
+                document.getElementById('boss-name').value = '';
+                document.getElementById('boss-int').value = '';
+                document.getElementById('boss-str').value = '';
+                document.getElementById('boss-spd').value = '';
+                document.getElementById('boss-dur').value = '';
+                document.getElementById('boss-pwr').value = '';
+                document.getElementById('boss-image').value = '';
+                document.getElementById('boss-feats').value = '';
+                document.getElementById('boss-weaknesses').value = '';
+                loadBosses();
+                alert('✅ Boss created successfully!');
+            } else {
+                alert('❌ ' + result.error);
+            }
+        }
+
+        async function loadBosses() {
+            const res = await fetch('/api/admin/bosses');
+            const bosses = await res.json();
+            const container = document.getElementById('boss-list');
+            container.innerHTML = '';
+
+            if (bosses.length === 0) {
+                container.innerHTML = '<p style="color: #888;">No bosses created yet</p>';
+                return;
+            }
+
+            bosses.forEach(boss => {
+                const div = document.createElement('div');
+                div.className = 'boss-card';
+                let featsHtml = boss.feats ? `<div style="color:#00ff9f; font-size:0.85rem; margin-top:6px;"><strong>⭐ Feats:</strong> ${boss.feats}</div>` : '';
+                let weaknessesHtml = boss.weaknesses ? `<div style="color:#ff6b6b; font-size:0.85rem; margin-top:4px;"><strong>🔴 Weaknesses:</strong> ${boss.weaknesses}</div>` : '';
+                div.innerHTML = `
+                    <div class="boss-info">
+                        <h4>${boss.name}</h4>
+                        <div class="boss-stats">
+                            INT: ${boss.intelligence} | STR: ${boss.strength} | SPD: ${boss.speed}<br>
+                            DUR: ${boss.durability} | PWR: ${boss.power} | CBT: ${boss.combat}
+                        </div>
+                        ${featsHtml}
+                        ${weaknessesHtml}
+                    </div>
+                    <button class="delete-boss-btn" onclick="deleteBoss(${boss.id})">DELETE</button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        async function deleteBoss(bossId) {
+            if (!confirm('Delete this boss?')) return;
+
+            const res = await fetch(`/api/admin/delete-boss/${bossId}`, { method: 'DELETE' });
+            const result = await res.json();
+            if (result.success) {
+                loadBosses();
+                alert('✅ Boss deleted');
+            }
+        }
+
+        async function loadStats() {
+            const res = await fetch('/api/arena/stats');
+            const stats = await res.json();
+
+            document.getElementById('total-battles').innerText = stats.total_battles;
+            document.getElementById('total-users').innerText = stats.total_users;
+            document.getElementById('total-heroes').innerText = stats.total_heroes;
+
+            // Top Heroes
+            const heroContainer = document.getElementById('top-heroes');
+            heroContainer.innerHTML = '';
+            stats.top_heroes.forEach((hero, idx) => {
+                const div = document.createElement('div');
+                div.className = 'top-item';
+                div.innerHTML = `<strong>#${idx + 1}</strong> ${hero.name} (${hero.experience} XP, ${hero.battles_won} Wins)`;
+                heroContainer.appendChild(div);
+            });
+
+            // Top Players
+            const playerContainer = document.getElementById('top-players');
+            playerContainer.innerHTML = '';
+            stats.top_players.forEach((player, idx) => {
+                const div = document.createElement('div');
+                div.className = 'top-item';
+                div.innerHTML = `<strong>#${idx + 1}</strong> ${player.username} ($${player.wallet_balance.toFixed(2)})`;
+                playerContainer.appendChild(div);
+            });
+        }
+
+        function logout() {
+            if (confirm('Logout?')) {
+                // Just redirect since we use session-based auth
+                window.location.href = '/arena';
+            }
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

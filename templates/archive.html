@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Archive - Custom OCs</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>My OC Archive</h1>
+            <p class="subtitle">Secure Storage for User-Created Heroes</p>
+            <div class="nav-links">
+                <a href="/">1v1 Battle</a>
+                <a href="/arena">Battle Arena</a>
+                <a href="/team-battle">Team Battle</a>
+                <a href="/roster">Official Roster</a>
+                <a href="/archive">My Archive (OCs)</a>
+                <a href="/creator">Character Creator</a>
+                <a href="/analytics">Analytics Hub</a>
+                <a href="/about">About & Stats</a>
+            </div>
+        </header>
+
+        <main>
+            <div class="roster-grid" id="archive-container">
+                <!-- Custom heroes loaded here -->
+                <p>Retrieving your custom creations...</p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        async function loadArchive() {
+            const res = await fetch('/api/custom-heroes');
+            const heroes = await res.json();
+            const container = document.getElementById('archive-container');
+            container.innerHTML = '';
+
+            if (heroes.length === 0) {
+                container.innerHTML = '<p style="grid-column: 1/-1; text-align:center; font-size:1.5rem; margin-top:3rem;">No custom heroes found. <a href="/creator" style="color:var(--primary)">Create your first one!</a></p>';
+                return;
+            }
+
+            heroes.forEach(hero => {
+                const card = document.createElement('div');
+                card.className = 'roster-card';
+                card.innerHTML = `
+                    <div style="position:relative; background:#111; min-height:350px; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+                        <img src="${hero.image_url}" 
+                             style="width:100%; height:100%; object-fit:cover;"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                        <div class="image-fallback" style="display:none; text-align:center; padding:20px;">
+                            <div style="font-size:3rem;">👤</div>
+                            <p style="font-size:0.8rem; color:var(--primary)">Image Link Failed<br>Check link availability</p>
+                        </div>
+                        <div class="tier-badge tier-${getTierClass(hero.tier)}">${hero.tier}</div>
+                    </div>
+                    <h3>${hero.name}</h3>
+                    <div class="stats-grid">
+                        <div class="stat-item">Int: ${hero.intelligence}</div>
+                        <div class="stat-item">Str: ${hero.strength}</div>
+                        <div class="stat-item">Spd: ${hero.speed}</div>
+                        <div class="stat-item">Dur: ${hero.durability}</div>
+                        <div class="stat-item">Pwr: ${hero.power}</div>
+                        <div class="stat-item">Cbt: ${hero.combat}</div>
+                    </div>
+                    <div class="feats-section"><strong>FEATS:</strong> ${hero.feats || 'Pending documentation...'}</div>
+                    <div style="margin-top:1.5rem; display:flex; gap:10px;">
+                        <button onclick="deleteHero(${hero.id})" style="flex:1; background:var(--accent); color:#000; border:2px solid #000; padding:8px; font-weight:800; cursor:pointer;">DELETE</button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function getTierClass(tier) {
+            if (tier.includes("Street")) return "street";
+            if (tier.includes("Global")) return "global";
+            if (tier.includes("Herald")) return "cosmic";
+            return "god";
+        }
+
+        async function deleteHero(id) {
+            if (!confirm("Are you sure you want to delete this creation?")) return;
+            const res = await fetch(`/api/delete-hero/${id}`, { method: 'DELETE' });
+            if (res.ok) loadArchive();
+        }
+
+        loadArchive();
+    </script>
+</body>
+
+</html>
