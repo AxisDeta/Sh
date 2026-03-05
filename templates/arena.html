@@ -239,33 +239,39 @@
             flex-direction: column;
             align-items: center;
             justify-content: flex-start;
-            padding: 40px;
+            padding: 15px 20px;
             overflow-y: auto;
         }
 
         .battle-stage {
             display: flex;
             align-items: center;
-            gap: 100px;
-            margin-bottom: 30px;
-            margin-top: 40px;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 15px;
+            margin-top: 10px;
+            width: 100%;
         }
 
         .fighter-frame {
             position: relative;
-            width: 300px;
+            width: 140px;
             text-align: center;
             transition: all 0.3s ease;
             transform-style: preserve-3d;
+            flex-shrink: 0;
         }
 
         .fighter-frame img {
-            width: 300px;
-            height: 420px;
+            width: 140px;
+            height: 200px;
             object-fit: cover;
-            border: 8px solid #fff;
-            box-shadow: 15px 15px 0px var(--arena-primary), inset 0 0 30px rgba(255, 222, 0, 0.1);
+            border: 5px solid #fff;
+            box-shadow: 8px 8px 0px var(--arena-primary), inset 0 0 15px rgba(255, 222, 0, 0.1);
             transition: all 0.3s ease;
+            display: block;
+            margin: 0 auto;
+            background: #111;
         }
 
         .fighter-frame h2 {
@@ -274,29 +280,30 @@
 
         .vs-mark {
             font-family: var(--comic-font);
-            font-size: 8rem;
+            font-size: 3rem;
             color: var(--arena-accent);
-            text-shadow: 5px 5px 0px #000, 10px 10px 0px #fff;
+            text-shadow: 2px 2px 0px #000, 4px 4px 0px #fff;
+            flex-shrink: 0;
         }
 
         .battle-log-arena {
-            width: 1000px;
-            min-height: 250px;
+            width: 85%;
+            max-width: 700px;
             background: #000;
-            border: 4px solid var(--arena-primary);
-            padding: 30px;
+            border: 2px solid var(--arena-primary);
+            padding: 12px 15px;
             text-align: left;
             font-family: var(--comic-font);
-            font-size: 2rem;
-            letter-spacing: 2px;
+            font-size: 1.1rem;
+            letter-spacing: 0.5px;
             color: #fff;
-            box-shadow: 10px 10px 0px var(--arena-primary), inset 0 0 30px rgba(255, 222, 0, 0.05);
-            margin-bottom: 40px;
+            box-shadow: 6px 6px 0px var(--arena-primary), inset 0 0 15px rgba(255, 222, 0, 0.05);
+            margin-bottom: 15px;
             display: flex;
             flex-direction: column;
-            gap: 15px;
+            gap: 6px;
             position: relative;
-            overflow: hidden;
+            overflow: visible;
         }
 
         .battle-log-arena::before {
@@ -311,10 +318,13 @@
         }
 
         @keyframes glow-line {
-            0%, 100% {
+
+            0%,
+            100% {
                 opacity: 0.3;
                 box-shadow: 0 0 10px rgba(255, 222, 0, 0.3);
             }
+
             50% {
                 opacity: 1;
                 box-shadow: 0 0 20px rgba(255, 222, 0, 0.7);
@@ -323,13 +333,14 @@
 
         .log-entry {
             background: #111;
-            border-left: 8px solid var(--arena-primary);
-            padding: 15px;
+            border-left: 4px solid var(--arena-primary);
+            padding: 6px 8px;
             animation: slideIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
             opacity: 0;
             transform: translateX(-30px);
             border-radius: 2px;
-            box-shadow: 0 0 10px rgba(255, 222, 0, 0.2);
+            box-shadow: 0 0 6px rgba(255, 222, 0, 0.2);
+            font-size: 0.85rem;
         }
 
         @keyframes slideIn {
@@ -341,9 +352,12 @@
         }
 
         @keyframes pulse-glow {
-            0%, 100% {
+
+            0%,
+            100% {
                 box-shadow: 0 0 20px rgba(255, 222, 0, 0.3);
             }
+
             50% {
                 box-shadow: 0 0 40px rgba(255, 222, 0, 0.7), inset 0 0 20px rgba(255, 222, 0, 0.2);
             }
@@ -354,10 +368,12 @@
                 opacity: 0;
                 transform: scale(0.3) translateY(30px);
             }
+
             60% {
                 opacity: 1;
                 transform: scale(1.1) translateY(0);
             }
+
             100% {
                 opacity: 1;
                 transform: scale(1) translateY(0);
@@ -365,10 +381,13 @@
         }
 
         @keyframes winner-pulse {
-            0%, 100% {
+
+            0%,
+            100% {
                 transform: scale(1);
                 filter: drop-shadow(0 0 10px rgba(0, 255, 255, 0.5));
             }
+
             50% {
                 transform: scale(1.02);
                 filter: drop-shadow(0 0 30px rgba(0, 255, 255, 0.8));
@@ -376,9 +395,12 @@
         }
 
         @keyframes loser-fade {
-            0%, 100% {
+
+            0%,
+            100% {
                 filter: grayscale(0) opacity(1);
             }
+
             50% {
                 filter: grayscale(30%) opacity(0.8);
             }
@@ -389,6 +411,7 @@
                 opacity: 0;
                 transform: translateY(20px);
             }
+
             100% {
                 opacity: 1;
                 transform: translateY(0);
@@ -400,9 +423,11 @@
                 opacity: 0;
                 transform: translateY(-20px) scale(0.95);
             }
+
             70% {
                 transform: translateY(5px) scale(1.05);
             }
+
             100% {
                 opacity: 1;
                 transform: translateY(0) scale(1);
@@ -414,10 +439,36 @@
                 opacity: 0;
                 transform: rotateY(180deg) scale(0.5);
             }
+
             100% {
                 opacity: 1;
                 transform: rotateY(0deg) scale(1);
             }
+        }
+
+        @keyframes spin-loader {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .matchmaking-spinner {
+            display: none;
+            width: 40px;
+            height: 40px;
+            margin: 15px auto;
+            border: 3px solid rgba(255, 222, 0, 0.2);
+            border-top: 3px solid var(--arena-primary);
+            border-radius: 50%;
+            animation: spin-loader 0.8s linear infinite;
+        }
+
+        .matchmaking-spinner.active {
+            display: block;
         }
 
         .fighter-frame.winner {
@@ -498,14 +549,24 @@
     <!-- Auth Screen -->
     <div id="arena-auth" class="auth-overlay" style="display:none;">
         <div class="auth-card">
-            <h2 style="font-family:'Orbitron'; color:var(--arena-primary); margin-bottom:30px;">NEURAL ACCESS REQUIRED
+            <h2 style="font-family:'Orbitron'; color:var(--arena-primary); margin-bottom:30px;">LOGIN REQUIRED
             </h2>
-            <input type="text" id="username" class="auth-input" placeholder="GLADIATOR NAME">
-            <input type="password" id="password" class="auth-input" placeholder="ACCESS CODE">
-            <button class="auth-btn" onclick="arenaAction('login')">ESTABLISH LINK</button>
-            <button class="auth-btn" style="background:#333; color:#aaa; margin-top:20px;"
-                onclick="arenaAction('register')">ENROLL NEW GLADIATOR</button>
-            <p style="margin-top:20px; color:#555; font-size:0.8rem;">*NEW RECRUITS RECEIVE $200 INITIAL CREDIT</p>
+            <input type="text" id="username" class="auth-input" placeholder="Username" maxlength="30" autocomplete="username">
+            <input type="password" id="password" class="auth-input" placeholder="Password" autocomplete="current-password">
+            <input type="password" id="confirm-password" class="auth-input" placeholder="Confirm Password (Sign Up Only)" autocomplete="new-password">
+            <label style="display:flex; align-items:center; gap:8px; color:#ccc; font-size:0.9rem; margin-top:4px;">
+                <input type="checkbox" id="remember-device"> Keep me signed in
+            </label>
+            <button class="auth-btn" id="login-btn" onclick="arenaAction('login')">Login</button>
+            <button class="auth-btn" id="register-btn" style="background:#333; color:#aaa; margin-top:20px;"
+                onclick="arenaAction('register')">Sign Up</button>
+            <button class="auth-btn" style="background:#555; color:#fff; margin-top:12px; font-size:1.1rem;" onclick="requestPasswordReset()">Forgot Password</button>
+            <input type="text" id="reset-token" class="auth-input" placeholder="Reset Token (from email)" autocomplete="one-time-code">
+            <input type="password" id="new-password" class="auth-input" placeholder="New Password" autocomplete="new-password">
+            <button class="auth-btn" style="background:#111; color:#ffde00; margin-top:8px; font-size:1.1rem;" onclick="submitPasswordReset()">Reset Password</button>
+            <p id="auth-feedback" style="margin-top:12px; color:#ff6b6b; font-size:0.9rem; min-height:1.2rem;"></p>
+            <p style="margin-top:12px; color:#777; font-size:0.78rem;">Username: 3-30 chars (letters/numbers/_) | Password: 8+ chars, upper/lowercase + number.</p>
+            <p style="margin-top:10px; color:#555; font-size:0.8rem;">*NEW RECRUITS RECEIVE $200 INITIAL CREDIT</p>
         </div>
     </div>
 
@@ -553,6 +614,15 @@
                     <p style="font-size:1.2rem; color:#aaa; margin-bottom:40px;">Select a gladiator and place your
                         wager. High-stakes simulation only.</p>
 
+                    <div
+                        style="background:#1a1a1a; border:2px solid var(--arena-primary); padding:15px; margin-bottom:30px; border-radius:4px;">
+                        <p
+                            style="color:var(--arena-primary); margin:0; font-family:var(--comic-font); font-size:1.1rem; letter-spacing:1px;">
+                            ⚡ REQUIRED: SELECT A FIGHTER FROM ACTIVE ROSTER (RIGHT PANEL)</p>
+                        <p style="color:#888; margin:5px 0 0 0; font-size:0.9rem;">Click on any character in your
+                            roster, then configure your wager below.</p>
+                    </div>
+
                     <div class="bet-config">
                         <span style="font-size:1.5rem; letter-spacing:3px;">STAKE:</span>
                         <input type="number" id="bet-amount" class="bet-input" value="10" min="1" max="15">
@@ -564,7 +634,12 @@
                     <button class="btn-launch" id="start-matchmaking" onclick="startMatchmaking()">INITIATE
                         ENCOUNTER</button>
                     <div id="match-status"
-                        style="margin-top:20px; color:var(--arena-primary); font-family:monospace; font-size:1.1rem;">
+                        style="margin-top:20px; color:var(--arena-primary); font-family:monospace; font-size:1.05rem;">
+                        <div class="matchmaking-spinner" id="matchmaking-spinner"></div>
+                        <div id="match-status-text"></div>
+                        <div id="queue-meta" style="font-size:0.85rem; color:#aaa; margin-top:6px;"></div>
+                        <button id="cancel-matchmaking" onclick="cancelMatchmaking()"
+                            style="display:none; margin-top:10px; background:#ff4d4d; color:#000; border:2px solid #000; padding:6px 10px; font-family:var(--comic-font); cursor:pointer;">Cancel Queue</button>
                     </div>
                 </div>
 
@@ -639,64 +714,89 @@
     <!-- Fullscreen Battle Stage -->
     <div id="battle-view">
         <button onclick="closeBattleView()"
-            style="position:absolute; top:20px; right:20px; background:#ff0000; color:#fff; border:4px solid #000; padding:10px 20px; font-family:var(--comic-font); font-size:1.5rem; cursor:pointer; box-shadow:5px 5px 0px #000; z-index:3000; transition: all 0.2s; transform: rotate(-2deg);"
-            onmouseover="this.style.transform='rotate(-2deg) scale(1.05)'; this.style.boxShadow='7px 7px 0px #000';"
-            onmouseout="this.style.transform='rotate(-2deg) scale(1)'; this.style.boxShadow='5px 5px 0px #000';">
-            X EXIT ENCOUNTER
+            style="position:absolute; top:10px; right:10px; background:#ff0000; color:#fff; border:3px solid #000; padding:7px 12px; font-family:var(--comic-font); font-size:0.9rem; cursor:pointer; box-shadow:3px 3px 0px #000; z-index:3000; transition: all 0.2s; transform: rotate(-2deg);"
+            onmouseover="this.style.transform='rotate(-2deg) scale(1.05)'; this.style.boxShadow='4px 4px 0px #000';"
+            onmouseout="this.style.transform='rotate(-2deg) scale(1)'; this.style.boxShadow='3px 3px 0px #000';">
+            X EXIT
         </button>
 
+        <!-- Opponent Matchup Announcement -->
+        <div id="matchup-announcement"
+            style="display:none; margin-bottom:20px; text-align:center; padding:15px; background:#000; border:2px solid var(--arena-primary); border-radius:2px; animation: bounce-in 0.6s ease-out;">
+            <h2
+                style="font-family:var(--comic-font); color:var(--arena-primary); margin:0; font-size:1.8rem; letter-spacing:1px;">
+                MATCHED!</h2>
+            <p style="color:#fff; margin:10px 0 0 0; font-family:var(--comic-font); font-size:1.1rem;">You're facing:
+                <span id="opponent-name-announce" style="color:var(--arena-gold);">---</span></p>
+            <p style="color:#aaa; margin:5px 0 0 0; font-size:0.9rem;">Opponent Account: <span
+                    id="opponent-account-announce" style="color:#0ff;">AI Boss</span></p>
+        </div>
+
         <h2
-            style="font-family:var(--comic-font); color:var(--arena-primary); margin-bottom:20px; font-size:4rem; text-shadow: 4px 4px 0px var(--arena-accent); animation: bounce-in 0.6s ease-out, pulse-glow 2s ease-in-out infinite 0.6s;">
+            style="font-family:var(--comic-font); color:var(--arena-primary); margin-bottom:15px; font-size:2.2rem; text-shadow: 3px 3px 0px var(--arena-accent); animation: bounce-in 0.6s ease-out, pulse-glow 2s ease-in-out infinite 0.6s;">
             SIMULATION IN PROGRESS</h2>
 
         <div class="battle-stage">
             <div class="fighter-frame" id="fighter1-frame">
                 <img id="p1-img" src="">
+                <div style="font-size:0.72rem; color:#0ff; font-weight:700;">YOU</div>
                 <h2 id="p1-name"
-                    style="margin-top:20px; font-family:var(--comic-font); font-size:2rem; letter-spacing:1px; color:#fff;">
+                    style="margin-top:6px; font-family:var(--comic-font); font-size:1rem; letter-spacing:0.3px; color:#fff;">
                     ---</h2>
                 <div id="p1-stats"
-                    style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:10px; font-family:'Inter', sans-serif; font-size:1rem; font-weight:bold; color:var(--arena-primary); background:#000; border:2px solid #fff; padding:10px; border-radius:2px; box-shadow: 0 0 15px rgba(255, 222, 0, 0.2) inset;">
-                    <div style="transition: all 0.3s ease;">INT: <span id="p1-int">-</span></div>
-                    <div style="transition: all 0.3s ease;">STR: <span id="p1-str">-</span></div>
-                    <div style="transition: all 0.3s ease;">SPD: <span id="p1-spd">-</span></div>
-                    <div style="transition: all 0.3s ease;">DUR: <span id="p1-dur">-</span></div>
-                    <div style="transition: all 0.3s ease;">PWR: <span id="p1-pwr">-</span></div>
-                    <div style="transition: all 0.3s ease;">CBT: <span id="p1-cbt">-</span></div>
+                    style="display:grid; grid-template-columns:1fr 1fr; gap:2px; margin-top:5px; font-family:'Inter', sans-serif; font-size:0.65rem; font-weight:bold; color:var(--arena-primary); background:#000; border:1px solid #fff; padding:4px; border-radius:2px; box-shadow: 0 0 8px rgba(255, 222, 0, 0.2) inset;">
+                    <div style="transition: all 0.3s ease;">INT:<span id="p1-int">-</span></div>
+                    <div style="transition: all 0.3s ease;">STR:<span id="p1-str">-</span></div>
+                    <div style="transition: all 0.3s ease;">SPD:<span id="p1-spd">-</span></div>
+                    <div style="transition: all 0.3s ease;">DUR:<span id="p1-dur">-</span></div>
+                    <div style="transition: all 0.3s ease;">PWR:<span id="p1-pwr">-</span></div>
+                    <div style="transition: all 0.3s ease;">CBT:<span id="p1-cbt">-</span></div>
                 </div>
                 <div id="p1-score"
-                    style="color:var(--arena-primary); font-size:2rem; font-family:var(--comic-font); margin-top:10px; text-shadow: 2px 2px 0px var(--arena-accent); letter-spacing:2px; min-height:2.5rem;">
+                    style="color:var(--arena-primary); font-size:1.1rem; font-family:var(--comic-font); margin-top:5px; text-shadow: 1px 1px 0px var(--arena-accent); letter-spacing:0.5px; min-height:1.5rem;">
                 </div>
             </div>
 
-            <div class="vs-mark" style="animation: spin-score 0.8s ease-out, pulse-glow 1.5s ease-in-out infinite 0.8s;">VS</div>
+            <div class="vs-mark"
+                style="animation: spin-score 0.8s ease-out, pulse-glow 1.5s ease-in-out infinite 0.8s;">VS</div>
 
             <div class="fighter-frame" id="fighter2-frame">
                 <img id="p2-img" src="">
+                <div style="font-size:0.72rem; color:#ff9a9a; font-weight:700;">OPPONENT</div>
                 <h2 id="p2-name"
-                    style="margin-top:20px; font-family:var(--comic-font); font-size:2rem; letter-spacing:1px; color:#fff;">
+                    style="margin-top:6px; font-family:var(--comic-font); font-size:1rem; letter-spacing:0.3px; color:#fff;">
                     ---</h2>
                 <div id="p2-stats"
-                    style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:10px; font-family:'Inter', sans-serif; font-size:1rem; font-weight:bold; color:var(--arena-primary); background:#000; border:2px solid #fff; padding:10px; border-radius:2px; box-shadow: 0 0 15px rgba(255, 222, 0, 0.2) inset;">
-                    <div style="transition: all 0.3s ease;">INT: <span id="p2-int">-</span></div>
-                    <div style="transition: all 0.3s ease;">STR: <span id="p2-str">-</span></div>
-                    <div style="transition: all 0.3s ease;">SPD: <span id="p2-spd">-</span></div>
-                    <div style="transition: all 0.3s ease;">DUR: <span id="p2-dur">-</span></div>
-                    <div style="transition: all 0.3s ease;">PWR: <span id="p2-pwr">-</span></div>
-                    <div style="transition: all 0.3s ease;">CBT: <span id="p2-cbt">-</span></div>
+                    style="display:grid; grid-template-columns:1fr 1fr; gap:2px; margin-top:5px; font-family:'Inter', sans-serif; font-size:0.65rem; font-weight:bold; color:var(--arena-primary); background:#000; border:1px solid #fff; padding:4px; border-radius:2px; box-shadow: 0 0 8px rgba(255, 222, 0, 0.2) inset;">
+                    <div style="transition: all 0.3s ease;">INT:<span id="p2-int">-</span></div>
+                    <div style="transition: all 0.3s ease;">STR:<span id="p2-str">-</span></div>
+                    <div style="transition: all 0.3s ease;">SPD:<span id="p2-spd">-</span></div>
+                    <div style="transition: all 0.3s ease;">DUR:<span id="p2-dur">-</span></div>
+                    <div style="transition: all 0.3s ease;">PWR:<span id="p2-pwr">-</span></div>
+                    <div style="transition: all 0.3s ease;">CBT:<span id="p2-cbt">-</span></div>
                 </div>
                 <div id="p2-score"
-                    style="color:var(--arena-primary); font-size:2rem; font-family:var(--comic-font); margin-top:10px; text-shadow: 2px 2px 0px var(--arena-accent); letter-spacing:2px; min-height:2.5rem;">
+                    style="color:var(--arena-primary); font-size:1.1rem; font-family:var(--comic-font); margin-top:5px; text-shadow: 1px 1px 0px var(--arena-accent); letter-spacing:0.5px; min-height:1.5rem;">
                 </div>
             </div>
         </div>
 
         <div class="battle-log-arena" id="arena-log"></div>
 
-        <div id="battle-final-actions" style="margin-top:20px; margin-bottom:40px; display:none;">
-            <button class="btn-launch" onclick="closeBattleView()" style="animation: bounce-in 0.6s ease-out;">RETURN TO HUB</button>
+        <div id="battle-insights" style="display:none; width:85%; max-width:700px; background:#111; border:2px solid var(--arena-primary); padding:10px; margin-bottom:10px;">
+            <div style="font-family:var(--comic-font); color:var(--arena-primary); font-size:1.2rem;">WHY THIS RESULT</div>
+            <ul id="insights-list" style="margin:8px 0 0 16px; color:#ddd; font-size:0.9rem;"></ul>
+            <div id="delta-chips" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;"></div>
+        </div>
+
+        <div id="battle-final-actions" style="margin-top:15px; margin-bottom:20px; display:none;">
+            <button class="btn-launch" onclick="closeBattleView()"
+                style="animation: bounce-in 0.6s ease-out; padding: 10px 25px; font-size: 1.2rem;">RETURN TO
+                HUB</button>
         </div>
     </div>
+
+    <div id="toast-container" style="position:fixed; right:20px; bottom:20px; z-index:4000; display:flex; flex-direction:column; gap:8px;"></div>
 
     <script>
         let selectedHeroId = null;
@@ -705,16 +805,21 @@
             const view = document.getElementById('battle-view');
             const fighter1 = document.getElementById('fighter1-frame');
             const fighter2 = document.getElementById('fighter2-frame');
-            
+
             // Remove animation classes
             fighter1.classList.remove('winner', 'loser');
             fighter2.classList.remove('winner', 'loser');
-            
+
             // Clear inline animations
             fighter1.style.animation = 'none';
             fighter2.style.animation = 'none';
-            
+
             view.style.display = 'none';
+            const insightsBox = document.getElementById('battle-insights');
+            if (insightsBox) insightsBox.style.display = 'none';
+
+            // Clear the battle data to prevent stale data
+            currentBattleData = null;
         }
 
         async function init() {
@@ -723,65 +828,198 @@
                 const user = await res.json();
                 showArena(user);
             } else {
-                document.getElementById('arena-auth').style.display = 'flex';
+                window.location.href = '/arena/login';
+                return;
             }
             loadMercenaries();
             loadMarket();
+        }
+
+        function setAuthFeedback(message = '', isError = true) {
+            const feedback = document.getElementById('auth-feedback');
+            if (!feedback) return;
+            feedback.style.color = isError ? '#ff6b6b' : '#00ff9f';
+            feedback.innerText = message;
+        }
+
+        function renderAccountActions(user) {
+            const container = document.getElementById('admin-link-container');
+            let html = '';
+            if (user.is_admin) {
+                html += '<a href="/admin" style="color:var(--arena-gold); border:1px solid; padding:5px 10px; margin-right:8px; font-weight:700;">ADMIN ACCESS</a>';
+            }
+            html += '<button onclick="logoutArena()" style="background:#ff4d4d; color:#000; border:2px solid #000; padding:5px 10px; font-weight:800; cursor:pointer;">LOGOUT</button>';
+            container.innerHTML = html;
         }
 
         function showArena(user) {
             document.getElementById('arena-auth').style.display = 'none';
             document.getElementById('display-wallet').innerText = `$${user.wallet_balance.toFixed(2)}`;
             document.getElementById('display-username').innerText = user.username;
+            renderAccountActions(user);
+            setAuthFeedback('');
             loadMyHeroes();
+        }
 
-            if (user.is_admin) {
-                document.getElementById('admin-link-container').innerHTML = '<a href="/admin" style="color:var(--arena-gold); font-family:Orbitron; border:1px solid; padding:5px 10px;">ADMIN ACCESS</a>';
+        async function logoutArena() {
+            try {
+                await fetch('/api/arena/logout', { method: 'POST' });
+            } catch (e) {
+                console.error('Logout request failed:', e);
             }
+            window.location.href = '/arena/login';
         }
 
         async function arenaAction(type) {
-            const user = document.getElementById('username').value;
-            const pass = document.getElementById('password').value;
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirm-password').value;
+            const rememberDevice = document.getElementById('remember-device').checked;
             const route = type === 'login' ? '/api/arena/login' : '/api/arena/register';
+            const loginBtn = document.getElementById('login-btn');
+            const registerBtn = document.getElementById('register-btn');
 
-            const res = await fetch(route, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username: user, password: pass })
-            });
+            if (!username || !password) {
+                setAuthFeedback('Username and password are required.');
+                return;
+            }
 
-            const data = await res.json();
-            if (data.success) {
-                if (type === 'login') showArena(data.user);
-                else {
-                    alert('GLADIATOR REGISTERED. ACCESS CREDITS GRANTED.');
-                    window.location.reload();
+            if (type === 'register' && password !== confirmPassword) {
+                setAuthFeedback('Password confirmation does not match.');
+                return;
+            }
+
+            setAuthFeedback('');
+            loginBtn.disabled = true;
+            registerBtn.disabled = true;
+
+            try {
+                const res = await fetch(route, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password, remember_device: rememberDevice })
+                });
+
+                const data = await res.json();
+                if (data.success) {
+                    showArena(data.user);
+                    document.getElementById('password').value = '';
+                    document.getElementById('confirm-password').value = '';
+                    setAuthFeedback(type === 'register' ? 'Account created and logged in.' : 'Login successful.', false);
+                    return;
                 }
-            } else {
-                alert(data.error);
+
+                setAuthFeedback(data.error || 'Authentication failed.');
+            } catch (err) {
+                console.error('Auth request failed:', err);
+                setAuthFeedback('Network error. Please try again.');
+            } finally {
+                loginBtn.disabled = false;
+                registerBtn.disabled = false;
+            }
+        }
+
+        async function requestPasswordReset() {
+            const username = document.getElementById('username').value.trim();
+            if (!username) {
+                setAuthFeedback('Enter your username first.');
+                return;
+            }
+            try {
+                const res = await fetch('/api/arena/forgot-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username })
+                });
+                const data = await res.json();
+                setAuthFeedback(data.message || 'If account exists, reset token was sent.', false);
+            } catch (err) {
+                setAuthFeedback('Unable to request reset token.');
+            }
+        }
+
+        async function submitPasswordReset() {
+            const username = document.getElementById('username').value.trim();
+            const token = document.getElementById('reset-token').value.trim();
+            const newPassword = document.getElementById('new-password').value;
+
+            if (!username || !token || !newPassword) {
+                setAuthFeedback('Username, token, and new password are required.');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/arena/reset-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, token, new_password: newPassword })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    setAuthFeedback(data.message || 'Password reset successful.', false);
+                    document.getElementById('reset-token').value = '';
+                    document.getElementById('new-password').value = '';
+                } else {
+                    setAuthFeedback(data.error || 'Password reset failed.');
+                }
+            } catch (err) {
+                setAuthFeedback('Unable to reset password right now.');
             }
         }
 
         async function loadMercenaries() {
-            const res = await fetch('/api/arena/mercenaries');
-            const data = await res.json();
-            const container = document.getElementById('mercenary-guild');
-            container.innerHTML = '';
-            data.forEach(m => {
-                const div = document.createElement('div');
-                div.className = 'mercenary-card';
-                div.innerHTML = `
-                    <img src="${m.image}">
-                    <div class="mercenary-info">
-                        <h4>${m.name}</h4>
-                        <p style="font-size:0.8rem; color:#aaa; margin:0;">${m.description}</p>
-                        <div style="font-size:0.7rem; color:var(--arena-gold);">[ RECRUIT COST: $0 ]</div>
-                    </div>
-                `;
-                div.onclick = () => recruitMercenary(m.name);
-                container.appendChild(div);
-            });
+            try {
+                const res = await fetch('/api/arena/mercenaries');
+                const data = await res.json();
+
+                // Try to get recruited mercenaries
+                let recruitedTemplates = new Set();
+                try {
+                    const myHeroesRes = await fetch('/api/arena/my-heroes');
+                    if (myHeroesRes.ok) {
+                        const myHeroes = await myHeroesRes.json();
+                        recruitedTemplates = new Set(
+                            myHeroes
+                                .filter(h => h.mercenary_template)
+                                .map(h => h.mercenary_template)
+                        );
+                    }
+                } catch (e) {
+                    console.log('Could not load recruited heroes:', e);
+                }
+
+                const container = document.getElementById('mercenary-guild');
+                container.innerHTML = '';
+                data.forEach(m => {
+                    const div = document.createElement('div');
+                    div.className = 'mercenary-card';
+                    const isRecruited = recruitedTemplates.has(m.name);
+                    const opacity = isRecruited ? 'opacity:0.5;' : '';
+                    const cursorStyle = isRecruited ? 'cursor: not-allowed;' : '';
+
+                    div.innerHTML = `
+                        <img src="${m.image}" style="${opacity}">
+                        <div class="mercenary-info">
+                            <h4>${m.name}${isRecruited ? ' ✓' : ''}</h4>
+                            <p style="font-size:0.8rem; color:#aaa; margin:0;">${m.description}</p>
+                            <div style="font-size:0.7rem; color:var(--arena-gold);">${isRecruited ? '[ ALREADY RECRUITED ]' : '[ RECRUIT COST: $0 ]'}</div>
+                        </div>
+                    `;
+
+                    if (isRecruited) {
+                        div.style.cssText = cursorStyle;
+                    } else {
+                        div.onclick = () => recruitMercenary(m.name);
+                        div.style.cursor = 'pointer';
+                    }
+
+                    container.appendChild(div);
+                });
+            } catch (error) {
+                console.error('Error loading mercenaries:', error);
+                const container = document.getElementById('mercenary-guild');
+                container.innerHTML = '<p style="color:#f00;">Failed to load mercenary guild. Refresh the page.</p>';
+            }
         }
 
         async function recruitMercenary(name) {
@@ -792,10 +1030,10 @@
             });
             const data = await res.json();
             if (data.success) {
-                alert(`RECRUITMENT SUCCESS: ${name} IS NOW UNDER YOUR COMMAND.`);
+                showToast(`Recruited ${name}.`, 'success');
                 loadMyHeroes();
             } else {
-                alert(data.error);
+                showToast(data.error || 'Request failed.', 'error');
             }
         }
 
@@ -809,10 +1047,9 @@
                 div.className = `gladiator-card ${selectedHeroId === h.id ? 'selected' : ''}`;
 
                 let sellBtn = '';
-                if (h.experience > 0) {
-                    const estPrice = (20 + (h.experience * 0.5)).toFixed(2);
-                    sellBtn = `<button onclick="sellHero(${h.id}, event)" style="margin-top:5px; background:#00ff9f; color:#000; border:2px solid #000; width:100%; font-family:var(--comic-font); cursor:pointer;">SELL $${estPrice}</button>`;
-                }
+                const heroBuyPrice = (20 + (h.experience * 0.5));
+                const cappedPrice = Math.min(heroBuyPrice, 500.0);
+                sellBtn = `<button onclick="sellHero(${h.id}, event)" style="margin-top:5px; background:#00ff9f; color:#000; border:2px solid #000; width:100%; font-family:var(--comic-font); cursor:pointer;">SELL $${cappedPrice.toFixed(2)}</button>`;
 
                 div.innerHTML = `<img src="${h.image_url}"><div>${h.name} <br><span style="color:#00ff9f; font-size:0.8rem;">XP: ${h.experience || 0}</span></div>${sellBtn}`;
                 div.onclick = () => {
@@ -849,19 +1086,17 @@
 
         async function sellHero(heroId, event) {
             event.stopPropagation(); // prevent selecting the hero
-            const price = prompt("Enter listing price (Min $10):", "20");
-            if (!price) return;
             const res = await fetch(`/api/arena/sell-hero/${heroId}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ price: price })
+                body: JSON.stringify({})
             });
             const data = await res.json();
             if (data.success) {
                 loadMyHeroes();
                 loadMarket();
-                alert(data.message);
-            } else alert(data.error);
+                showToast(data.message, 'success');
+            } else showToast(data.error || 'Request failed.', 'error');
         }
 
         async function buyHero(heroId) {
@@ -870,74 +1105,228 @@
             });
             const data = await res.json();
             if (data.success) {
-                alert("HERO PURCHASED!");
-                loadMyHeroes();
-                loadMarket();
-                // update wallet
-                fetch('/api/arena/me').then(r => r.json()).then(u => {
-                    document.getElementById('display-wallet').innerText = `$${u.wallet_balance.toFixed(2)}`;
-                });
-            } else alert(data.error);
+                showToast('Hero purchased.', 'success');
+                // Update wallet immediately
+                const userRes = await fetch('/api/arena/me');
+                const user = await userRes.json();
+                document.getElementById('display-wallet').innerText = `$${user.wallet_balance.toFixed(2)}`;
+
+                // Reload roster and market in parallel
+                await Promise.all([
+                    loadMyHeroes(),
+                    loadMarket()
+                ]);
+            } else showToast(data.error || 'Request failed.', 'error');
+        }
+
+        let currentBattleData = null;  // Store the battle data to prevent any mismatches
+        let currentQueueId = null;
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const bg = type === 'error' ? '#ff4d4d' : (type === 'success' ? '#00ff9f' : '#ffde00');
+            const fg = '#000';
+            toast.style.cssText = `background:${bg}; color:${fg}; border:2px solid #000; padding:8px 12px; font-weight:700; max-width:320px;`;
+            toast.innerText = message;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3200);
+        }
+
+        function updateQueueUi(state, etaSeconds = null, fallbackSeconds = null) {
+            const statusText = document.getElementById('match-status-text');
+            const meta = document.getElementById('queue-meta');
+            const cancelBtn = document.getElementById('cancel-matchmaking');
+
+            const labels = {
+                searching: 'Searching for opponent...',
+                found_player: 'Player found. Finalizing match...',
+                waiting: 'Waiting in queue...',
+                ready: 'Match ready!'
+            };
+            statusText.innerText = labels[state] || state;
+            const etaLabel = etaSeconds !== null ? `ETA: ${etaSeconds}s` : '';
+            const fallbackLabel = fallbackSeconds !== null ? `Boss fallback in: ${fallbackSeconds}s` : '';
+            meta.innerText = [etaLabel, fallbackLabel].filter(Boolean).join(' | ');
+            cancelBtn.style.display = currentQueueId ? 'inline-block' : 'none';
+        }
+
+        async function cancelMatchmaking() {
+            if (!currentQueueId) return;
+            try {
+                const res = await fetch(`/api/arena/matchmake/cancel/${currentQueueId}`, { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    showToast('Queue cancelled.', 'success');
+                } else {
+                    showToast(data.error || 'Unable to cancel queue.', 'error');
+                }
+            } catch (err) {
+                showToast('Network error while cancelling queue.', 'error');
+            }
+            currentQueueId = null;
+            document.getElementById('matchmaking-spinner').classList.remove('active');
+            updateQueueUi('waiting', null, null);
+            document.getElementById('match-status-text').innerText = '';
+            document.getElementById('queue-meta').innerText = '';
+            document.getElementById('cancel-matchmaking').style.display = 'none';
         }
 
         async function startMatchmaking() {
             if (!selectedHeroId) {
-                alert('ERROR: NO GLADIATOR SELECTED FOR ENCOUNTER.');
+                showToast('Please select a fighter first.', 'error');
                 return;
             }
 
             const bet = parseFloat(document.getElementById('bet-amount').value);
-            const status = document.getElementById('match-status');
-            status.innerText = 'SCANNING GLOBAL NETWORK FOR OPPONENTS...';
+            const spinner = document.getElementById('matchmaking-spinner');
 
-            const res = await fetch('/api/arena/matchmake', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ hero_id: selectedHeroId, bet: bet })
-            });
+            spinner.classList.add('active');
+            updateQueueUi('searching');
 
-            const data = await res.json();
-            if (!data.success) {
-                alert(data.error);
-                status.innerText = '';
-                return;
+            try {
+                const startRes = await fetch('/api/arena/matchmake/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ hero_id: selectedHeroId, bet: bet })
+                });
+                const startData = await startRes.json();
+
+                if (!startData.success) {
+                    showToast(startData.error || 'Failed to start matchmaking.', 'error');
+                    spinner.classList.remove('active');
+                    updateQueueUi('waiting');
+                    return;
+                }
+
+                currentQueueId = startData.queue_id;
+                updateQueueUi(startData.queue_state || 'searching', startData.estimated_wait_seconds ?? null, startData.fallback_in_seconds ?? null);
+
+                async function pollStatus() {
+                    if (!currentQueueId) return;
+
+                    const statusRes = await fetch(`/api/arena/matchmake/status/${currentQueueId}`);
+                    const statusData = await statusRes.json();
+
+                    if (statusData.success) {
+                        spinner.classList.remove('active');
+                        currentQueueId = null;
+                        document.getElementById('cancel-matchmaking').style.display = 'none';
+                        updateQueueUi('ready');
+                        currentBattleData = statusData;
+                        runBattleSequence(currentBattleData);
+                        return;
+                    }
+
+                    if (statusData.status === 'waiting') {
+                        updateQueueUi(statusData.queue_state || 'searching', statusData.estimated_wait_seconds ?? null, statusData.fallback_in_seconds ?? null);
+                        setTimeout(pollStatus, 1500);
+                    } else {
+                        spinner.classList.remove('active');
+                        showToast(statusData.error || 'Matchmaking failed.', 'error');
+                        currentQueueId = null;
+                        document.getElementById('cancel-matchmaking').style.display = 'none';
+                        updateQueueUi('waiting');
+                    }
+                }
+
+                pollStatus();
+            } catch (err) {
+                console.error('Matchmaking error:', err);
+                spinner.classList.remove('active');
+                showToast('Matchmaking failed due to a network or server error.', 'error');
+                currentQueueId = null;
+                document.getElementById('cancel-matchmaking').style.display = 'none';
+                updateQueueUi('waiting');
             }
-
-            runBattleSequence(data);
         }
 
         function runBattleSequence(data) {
+            // Use the locked battle data
+            data = currentBattleData;
+
             const view = document.getElementById('battle-view');
             const log = document.getElementById('arena-log');
             const finalActions = document.getElementById('battle-final-actions');
+            const matchupAnnouncement = document.getElementById('matchup-announcement');
 
             view.style.display = 'flex';
             finalActions.style.display = 'none';
-            log.innerHTML = '<div class="log-entry" style="color:var(--arena-gold);">>> INITIALIZING HIGH-STAKES SIMULATION...</div>';
 
             const res = data.result;
-            const myHeroSelected = (res.winner_id === selectedHeroId) || (res.loser_id === selectedHeroId);
 
-            // Determine if my hero won
-            const didIWin = res.winner_id === selectedHeroId;
+            // Show opponent matchup announcement first
+            document.getElementById('opponent-name-announce').innerText = data.opponent.name;
+            document.getElementById('opponent-account-announce').innerText = data.opponent_username || 'AI Boss';
+            matchupAnnouncement.style.display = 'block';
+
+            log.innerHTML = '<div class="log-entry" style="color:var(--arena-gold);">>> INITIALIZING HIGH-STAKES SIMULATION...</div>';
+
+            // Delay battle sequence start to let opponent info be seen
+            setTimeout(() => {
+                matchupAnnouncement.style.display = 'none';
+                executeBattleSequence(currentBattleData);
+            }, 2000);  // 2 second delay to see opponent info
+        }
+
+        function executeBattleSequence(data) {
+            // Use the locked battle data
+            data = currentBattleData;
+
+            const res = data.result;
+            const myHero = data.my_hero;
+            const oppHero = data.opponent;
+
+            // Re-acquire shared DOM elements in this scope so we can
+            // safely update logs and final actions without relying on
+            // variables from runBattleSequence's closure.
+            const log = document.getElementById('arena-log');
+            const finalActions = document.getElementById('battle-final-actions');
+
+            // Determine if my hero won from payload identity (not mutable UI selection state)
+            const didIWin = res.winner_id === myHero.id;
 
             // Set images and names
             const fighter1 = document.getElementById('fighter1-frame');
             const fighter2 = document.getElementById('fighter2-frame');
-            
-            document.getElementById('p1-img').src = res.winner_id === selectedHeroId ? res.winner_img : res.loser_img;
-            document.getElementById('p1-name').innerText = res.winner_id === selectedHeroId ? res.winner_name : res.loser_name;
 
-            document.getElementById('p2-img').src = res.winner_id === selectedHeroId ? res.loser_img : res.winner_img;
-            document.getElementById('p2-name').innerText = res.winner_id === selectedHeroId ? res.loser_name : res.winner_name;
+            const p1Img = document.getElementById('p1-img');
+            const p2Img = document.getElementById('p2-img');
+
+            p1Img.src = myHero.image_url || 'https://via.placeholder.com/140x200/222/ffde00?text=FIGHTER';
+            p1Img.style.display = 'block';
+
+            p2Img.src = oppHero.image_url || 'https://via.placeholder.com/140x200/222/ffde00?text=FIGHTER';
+            p2Img.style.display = 'block';
+
+            document.getElementById('p1-name').innerText = myHero.name;
+            document.getElementById('p2-name').innerText = oppHero.name;
+
+            const insightsBox = document.getElementById('battle-insights');
+            const insightsList = document.getElementById('insights-list');
+            const deltaChips = document.getElementById('delta-chips');
+            if (insightsBox && insightsList && deltaChips) {
+                insightsBox.style.display = 'block';
+                const insights = data.battle_insights || [];
+                insightsList.innerHTML = insights.length
+                    ? insights.map(i => `<li>${i}</li>`).join('')
+                    : '<li>No major factors available.</li>';
+
+                const deltas = data.deltas || {};
+                const chips = [
+                    `Wallet ${deltas.wallet >= 0 ? '+' : ''}${(deltas.wallet || 0).toFixed ? (deltas.wallet || 0).toFixed(2) : deltas.wallet || 0}`,
+                    `XP ${deltas.xp >= 0 ? '+' : ''}${deltas.xp || 0}`,
+                    `Rank ${deltas.rank >= 0 ? '+' : ''}${deltas.rank || 0}`
+                ];
+                deltaChips.innerHTML = chips.map(c => `<span style="background:#222; border:1px solid #555; padding:4px 8px; color:#fff; font-size:0.82rem;">${c}</span>`).join('');
+            }
 
             // Add entrance animation
             fighter1.style.animation = 'scale-entrance 0.6s ease-out';
             fighter2.style.animation = 'scale-entrance 0.6s ease-out 0.2s both';
 
-            // Set Stats with staggered animation
-            const myHero = data.my_hero;
-            const oppHero = data.opponent;
+            // Set stats with staggered animation
 
             const stats1 = [
                 { id: 'p1-int', val: myHero.intelligence },
@@ -972,19 +1361,20 @@
             });
 
             setTimeout(() => {
+                if (!log) return;
                 log.innerHTML += '<div class="log-entry">>> EXTRACTING COMBAT DNA VARIANCE...</div>';
                 setTimeout(() => {
-                    log.innerHTML += `<div class="log-entry" style="border-left-color:#ff4d4d; font-weight:bold;">>> FIGHTER 1 AGGREGATE RATING: <span style="color:#ffde00; font-size:1.3em; font-family:var(--comic-font);">${res.score1}</span></div>`;
-                    log.innerHTML += `<div class="log-entry" style="border-left-color:#00ff9f; font-weight:bold;">>> FIGHTER 2 AGGREGATE RATING: <span style="color:#ffde00; font-size:1.3em; font-family:var(--comic-font);">${res.score2}</span></div>`;
+                    log.innerHTML += `<div class="log-entry" style="border-left-color:#ff4d4d; font-weight:bold;">>> FIGHTER 1 AGGREGATE RATING: <span style="color:#ffde00; font-size:1.1em; font-family:var(--comic-font);">${data.my_score ?? res.score1}</span></div>`;
+                    log.innerHTML += `<div class="log-entry" style="border-left-color:#00ff9f; font-weight:bold;">>> FIGHTER 2 AGGREGATE RATING: <span style="color:#ffde00; font-size:1.1em; font-family:var(--comic-font);">${data.opponent_score ?? res.score2}</span></div>`;
                     setTimeout(() => {
                         log.innerHTML += `<div class="log-entry" style="border-left-color:var(--arena-primary);">>> CALCULATING COMBAT TRAJECTORY...</div>`;
                         setTimeout(() => {
-                            const win = res.winner_id === selectedHeroId;
+                            const win = didIWin;
                             const resultColor = win ? '#0ff' : '#ff00ff';
                             const resultText = win ? '✦ VICTORY ACHIEVED ✦' : '✗ DEFEAT RECORDED ✗';
-                            
-                            log.innerHTML += `<div class="log-entry victorious-text" style="font-size:2rem; color:${resultColor}; border-left-color:${resultColor}; font-weight:bold; text-align:center; letter-spacing:3px;">${resultText}</div>`;
-                            log.innerHTML += `<div class="log-entry" style="border-left-color:var(--arena-accent); text-align:center;">>> ${res.winner_name.toUpperCase()} HAS ACHIEVED <span style="color:var(--arena-gold); font-size:1.2em;">DOMINANCE</span></div>`;
+
+                            log.innerHTML += `<div class="log-entry victorious-text" style="font-size:1.4rem; color:${resultColor}; border-left-color:${resultColor}; font-weight:bold; text-align:center; letter-spacing:2px;">${resultText}</div>`;
+                            log.innerHTML += `<div class="log-entry" style="border-left-color:var(--arena-accent); text-align:center;">>> ${res.winner_name.toUpperCase()} HAS ACHIEVED <span style="color:var(--arena-gold); font-size:1.05em;">DOMINANCE</span></div>`;
 
                             // Apply animations
                             if (didIWin) {
@@ -998,7 +1388,7 @@
                             // Add score display with animation
                             const score1El = document.getElementById('p1-score');
                             const score2El = document.getElementById('p2-score');
-                            
+
                             setTimeout(() => {
                                 score1El.classList.add('score-display');
                                 score1El.innerText = win ? '⭐ VICTOR ⭐' : '✗ DEFEATED ✗';
@@ -1012,16 +1402,22 @@
                             }, 500);
 
                             document.getElementById('display-wallet').innerText = `$${data.new_balance.toFixed(2)}`;
-                            
-                            setTimeout(() => {
-                                finalActions.style.display = 'block';
-                                const returnBtn = finalActions.querySelector('.btn-launch');
-                                returnBtn.style.animation = 'bounce-in 0.6s ease-out';
-                            }, 800);
+
+                            if (finalActions) {
+                                setTimeout(() => {
+                                    finalActions.style.display = 'block';
+                                    const returnBtn = finalActions.querySelector('.btn-launch');
+                                    if (returnBtn) {
+                                        returnBtn.style.animation = 'bounce-in 0.6s ease-out';
+                                    }
+                                }, 800);
+                            }
 
                             // Add to local log
                             const hist = document.getElementById('recent-results');
-                            hist.innerHTML = `<div>> [${new Date().toLocaleTimeString()}] ${res.winner_name} def. ${res.loser_name} (Reward: $${res.reward.toFixed(2)})</div>` + hist.innerHTML;
+                            if (hist) {
+                                hist.innerHTML = `<div>> [${new Date().toLocaleTimeString()}] ${res.winner_name} def. ${res.loser_name} (Reward: $${res.reward.toFixed(2)})</div>` + hist.innerHTML;
+                            }
                         }, 1000);
                     }, 800);
                 }, 800);
@@ -1048,7 +1444,7 @@
             });
             const result = await res.json();
             if (result.success) loadMyHeroes();
-            else alert(result.error);
+            else showToast(result.error || 'Failed to create hero.', 'error');
         }
 
         // Preview Listeners
@@ -1059,8 +1455,18 @@
             document.getElementById('preview-img').src = e.target.value || 'https://via.placeholder.com/250x350/111/ffde00?text=PREVIEW';
         });
 
+
+        document.getElementById('password').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') arenaAction('login');
+        });
+
+        document.getElementById('confirm-password').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') arenaAction('register');
+        });
+
         init();
     </script>
 </body>
 
 </html>
+

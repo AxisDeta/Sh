@@ -61,45 +61,54 @@ def calculate_combat_dna(hero, seed_salt="arena_v1"):
         }
     }
 
-def simulate_arena_fight(hero1, hero2, bet_amount):
+def simulate_arena_fight(hero1, hero2, bet_amount, replay_seed=None):
     """
     Simulates a high-stakes arena fight using Combat DNA.
     Returns the winner and the calculated scores.
     Winners gain experience points.
-    
+
     Currency Logic:
     - Winner gains: 50% of opponent's bet amount
     - Loser loses: 50% of their bet amount
     """
     dna1 = calculate_combat_dna(hero1)
     dna2 = calculate_combat_dna(hero2)
-    
+
     score1 = dna1['acr']
     score2 = dna2['acr']
-    
-    # Introduce small random factor for 'Fight Day' variance (±5 points)
+
+    # Deterministic replay-friendly variance when replay_seed is provided.
     import random
-    score1 += random.uniform(-5, 5)
-    score2 += random.uniform(-5, 5)
-    
+    if replay_seed is None:
+        rng = random.Random()
+        replay_seed = hashlib.sha256(f"{hero1.id}:{hero2.id}:{bet_amount}:{random.random()}".encode()).hexdigest()[:16]
+    else:
+        rng = random.Random(str(replay_seed))
+
+    score1 += rng.uniform(-5, 5)
+    score2 += rng.uniform(-5, 5)
+
     winner = hero1 if score1 > score2 else hero2
     loser = hero2 if winner == hero1 else hero1
-    
-    # Reward calculation: winner gains 50% of opponent's stake
+
     reward = bet_amount * 0.5
-    
+
     return {
         "winner_id": winner.id,
         "winner_name": winner.name,
+        "winner_img": winner.image_url,
         "loser_id": loser.id,
         "loser_name": loser.name,
+        "loser_img": loser.image_url,
         "score1": round(score1, 2),
         "score2": round(score2, 2),
         "bet": bet_amount,
-        "reward": round(reward, 2),  # 50% of opponent's bet
+        "reward": round(reward, 2),
         "dna1_multiplier": round(dna1['experience_multiplier'], 3),
-        "dna2_multiplier": round(dna2['experience_multiplier'], 3)
+        "dna2_multiplier": round(dna2['experience_multiplier'], 3),
+        "replay_seed": str(replay_seed)
     }
+
 
 def calculate_hero_price_by_experience(experience_level):
     """

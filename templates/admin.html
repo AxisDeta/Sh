@@ -455,11 +455,14 @@
             });
         }
 
-        function logout() {
-            if (confirm('Logout?')) {
-                // Just redirect since we use session-based auth
-                window.location.href = '/arena';
+        async function logout() {
+            if (!confirm('Logout?')) return;
+            try {
+                await fetch('/api/arena/logout', { method: 'POST' });
+            } catch (e) {
+                console.error('Logout request failed:', e);
             }
+            window.location.href = '/arena';
         }
 
         init();
