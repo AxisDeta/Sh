@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Server Error</title>
+    <link rel="stylesheet" href="{{ static_asset('css/style.css') }}">
+    <style>
+        .page { max-width: 700px; margin: 60px auto; background:#171717; border:3px solid #000; box-shadow:10px 10px 0 #ffde00; padding:24px; text-align:center; }
+        .trace { color:#aaa; font-family:monospace; font-size:0.9rem; }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <h1>Something went wrong</h1>
+        <p>Please try again in a moment.</p>
+        <p class="trace">Reference: {{ trace_id }}</p>
+        <p><a href="/arena">Back to Arena</a></p>
+    </div>
+</body>
+</html>

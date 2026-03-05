@@ -2,6 +2,61 @@ let hero1Id = null;
 let hero2Id = null;
 let currentRecordId = null;
 let lastBattleResult = null;
+const heroSearchCache = new Map();
+const imagePreloadCache = new Set();
+
+function preloadImage(url) {
+    if (!url || imagePreloadCache.has(url)) return;
+    imagePreloadCache.add(url);
+    const img = new Image();
+    img.src = url;
+}
+
+
+function setPreviewImage(preview, imageUrl) {
+    const img = preview ? preview.querySelector('img') : null;
+    const hint = preview ? preview.querySelector('.image-loading-hint') : null;
+    if (!img) return;
+
+    img.classList.add('image-loading');
+    if (hint) hint.style.display = 'block';
+
+    const pre = new Image();
+    pre.onload = () => {
+        img.src = imageUrl;
+        img.classList.remove('image-loading');
+        if (hint) hint.style.display = 'none';
+    };
+    pre.onerror = () => {
+        img.src = 'https://via.placeholder.com/250x350?text=IMAGE+UNAVAILABLE';
+        img.classList.remove('image-loading');
+        if (hint) hint.style.display = 'none';
+    };
+    pre.src = imageUrl;
+}
+
+function renderSearchResults(heroes, resultsDivId, previewId, heroNum) {
+    const div = document.getElementById(resultsDivId);
+    div.innerHTML = '';
+    div.style.display = 'block';
+
+    heroes.forEach(hero => {
+        const item = document.createElement('div');
+        item.className = 'result-item';
+        item.innerHTML = `
+            <img src="${hero.image_url}" loading="lazy" decoding="async" onerror="this.src='https://via.placeholder.com/40'"/>
+            <div style="display:flex; flex-direction:column;">
+                <span>${hero.name}</span>
+                <small style="color:var(--accent); font-size:0.7rem;">${hero.tier}</small>
+            </div>
+        `;
+        item.onclick = () => selectHero(hero, previewId, resultsDivId, heroNum);
+        div.appendChild(item);
+
+        // Warm image cache while dropdown is visible for near-instant preview swap.
+        preloadImage(hero.image_url);
+    });
+}
 
 async function searchHeroes(query, resultsDivId, previewId, heroNum) {
     if (query.length < 2) {
@@ -9,27 +64,17 @@ async function searchHeroes(query, resultsDivId, previewId, heroNum) {
         return;
     }
 
+    const normalized = query.trim().toLowerCase();
+    if (heroSearchCache.has(normalized)) {
+        renderSearchResults(heroSearchCache.get(normalized), resultsDivId, previewId, heroNum);
+        return;
+    }
+
     try {
-        const res = await fetch(`/api/search?q=${query}`);
+        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
         const heroes = await res.json();
-
-        const div = document.getElementById(resultsDivId);
-        div.innerHTML = '';
-        div.style.display = 'block';
-
-        heroes.forEach(hero => {
-            const item = document.createElement('div');
-            item.className = 'result-item';
-            item.innerHTML = `
-                <img src="${hero.image_url}" onerror="this.src='https://via.placeholder.com/40'"/>
-                <div style="display:flex; flex-direction:column;">
-                    <span>${hero.name}</span>
-                    <small style="color:var(--accent); font-size:0.7rem;">${hero.tier}</small>
-                </div>
-            `;
-            item.onclick = () => selectHero(hero, previewId, resultsDivId, heroNum);
-            div.appendChild(item);
-        });
+        heroSearchCache.set(normalized, heroes);
+        renderSearchResults(heroes, resultsDivId, previewId, heroNum);
     } catch (err) {
         console.error("Search failed:", err);
     }
@@ -41,7 +86,8 @@ function selectHero(hero, previewId, resultsDivId, heroNum) {
     else hero2Id = hero.id;
 
     const preview = document.getElementById(previewId);
-    preview.querySelector('img').src = hero.image_url;
+    preloadImage(hero.image_url);
+    setPreviewImage(preview, hero.image_url);
     preview.querySelector('.hero-name-display').innerText = hero.name;
     preview.classList.add('selected');
 
@@ -63,7 +109,7 @@ function selectHero(hero, previewId, resultsDivId, heroNum) {
 }
 
 // Debounce function to limit API calls
-function debounce(func, timeout = 300) {
+function debounce(func, timeout = 150) {
     let timer;
     return (...args) => {
         clearTimeout(timer);
@@ -96,6 +142,14 @@ document.getElementById('start-battle').onclick = async () => {
     const prepTime = document.getElementById('prep-time-toggle').checked;
     const swap1 = document.getElementById('hero1-swap').checked;
     const swap2 = document.getElementById('hero2-swap').checked;
+    const fightBtn = document.getElementById('start-battle');
+    const originalBtnText = fightBtn ? fightBtn.textContent : 'Fight!';
+
+    if (fightBtn) {
+        fightBtn.disabled = true;
+        fightBtn.classList.add('loading');
+        fightBtn.textContent = 'Simulating...';
+    }
 
     try {
         const res = await fetch('/api/battle', {
@@ -111,6 +165,10 @@ document.getElementById('start-battle').onclick = async () => {
             })
         });
 
+        if (!res.ok) {
+            throw new Error(`Battle API failed with status ${res.status}`);
+        }
+
         const result = await res.json();
         lastBattleResult = result;
         currentRecordId = result.record_id;
@@ -118,6 +176,12 @@ document.getElementById('start-battle').onclick = async () => {
     } catch (err) {
         console.error("Battle simulation failed:", err);
         alert("Battle Engine Failure: Check terminal logs.");
+    } finally {
+        if (fightBtn) {
+            fightBtn.disabled = false;
+            fightBtn.classList.remove('loading');
+            fightBtn.textContent = originalBtnText;
+        }
     }
 };
 
@@ -126,7 +190,12 @@ function showResults(result) {
     overlay.style.display = 'flex';
 
     document.getElementById('winner-name').innerText = result.winner.name;
-    document.getElementById('winner-image').src = result.winner.image_url;
+    const winnerImg = document.getElementById('winner-image');
+    winnerImg.src = 'https://via.placeholder.com/250x350?text=Loading';
+    const winnerPreload = new Image();
+    winnerPreload.onload = () => { winnerImg.src = result.winner.image_url; };
+    winnerPreload.onerror = () => { winnerImg.src = 'https://via.placeholder.com/250x350?text=IMAGE+UNAVAILABLE'; };
+    winnerPreload.src = result.winner.image_url;
 
     // Fixed ID: victory-reason-text (used dash in index.html)
     const reasonContainer = document.getElementById('victory-reason-text');

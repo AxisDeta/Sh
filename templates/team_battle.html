@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Team Battle - Superhero Battle Sim</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ static_asset('css/style.css') }}">
     <style>
         .team-setup {
             display: grid;
@@ -124,7 +124,7 @@
         </div>
     </div>
 
-    <script src="{{ url_for('static', filename='js/team_battle.js') }}"></script>
+    <script src="{{ static_asset('js/team_battle.js') }}"></script>
 </body>
 
 </html>

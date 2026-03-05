@@ -151,6 +151,50 @@ class SecurityAuditLog(db.Model):
     details = db.Column(db.String(255), default='')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+
+class StoreTransaction(db.Model):
+    __tablename__ = 'store_transactions'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    provider = db.Column(db.String(30), default='paystack', nullable=False)
+    reference = db.Column(db.String(120), unique=True, nullable=False, index=True)
+    sku = db.Column(db.String(80), nullable=False)
+    currency = db.Column(db.String(10), default='USD')
+    amount_cents = db.Column(db.Integer, nullable=False)
+    status = db.Column(db.String(30), default='pending', nullable=False)
+    fulfilled = db.Column(db.Boolean, default=False, nullable=False)
+    provider_payload = db.Column(db.Text, default='')
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class UserInventory(db.Model):
+    __tablename__ = 'user_inventory'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    item_key = db.Column(db.String(80), nullable=False)
+    item_type = db.Column(db.String(40), nullable=False)
+    quantity = db.Column(db.Integer, default=1, nullable=False)
+    metadata_json = db.Column(db.Text, default='')
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    __table_args__ = (
+        db.UniqueConstraint('user_id', 'item_key', name='uq_user_inventory_item'),
+    )
+
+
+class UserBattlePass(db.Model):
+    __tablename__ = 'user_battle_pass'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), unique=True, nullable=False)
+    season_id = db.Column(db.String(20), default='S1', nullable=False)
+    tier = db.Column(db.String(20), default='standard', nullable=False)
+    active = db.Column(db.Boolean, default=True, nullable=False)
+    started_at = db.Column(db.DateTime, default=datetime.utcnow)
+    expires_at = db.Column(db.DateTime, nullable=True)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
 class OAuthIdentity(db.Model):
     __tablename__ = 'oauth_identities'
     id = db.Column(db.Integer, primary_key=True)
@@ -245,4 +289,5 @@ class BattleRecord(db.Model):
             'votes_agree': self.votes_agree,
             'votes_disagree': self.votes_disagree
         }
+
 

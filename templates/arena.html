@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cyber-Arena | Ultra High-Stakes Battle</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ static_asset('css/style.css') }}">
     <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;700;900&display=swap"
         rel="stylesheet">
     <style>
@@ -543,6 +543,7 @@
             box-shadow: 7px 7px 0px #ff4d4d;
         }
     </style>
+    <script src="https://js.paystack.co/v1/inline.js"></script>
 </head>
 
 <body class="arena-body">
@@ -591,6 +592,22 @@
                     <div class="wallet-display">
                         <div style="font-size:0.8rem; letter-spacing:2px; color:#888;">CREDIT BALANCE</div>
                         <div class="wallet-balance" id="display-wallet">$0.00</div>
+                    </div>
+                    <div class="wallet-display" style="margin-top:12px; border-top:1px solid #333; padding-top:10px;">
+                        <div style="font-size:0.8rem; letter-spacing:2px; color:#888;">MONETIZATION HUB (USD)</div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                            <button id="open-store-btn" onclick="toggleStorePanel()" style="background:#0ff; color:#000; border:2px solid #000; padding:6px 10px; font-weight:900; cursor:pointer;">Wallet / Top Up</button>
+                            <button onclick="refreshStoreData()" style="background:#ffde00; color:#000; border:2px solid #000; padding:6px 10px; font-weight:900; cursor:pointer;">Refresh Store</button>
+                        </div>
+                        <div id="store-panel" style="display:none; margin-top:10px; background:#111; border:2px solid #333; padding:10px;">
+                            <div id="store-items" style="display:grid; gap:8px;"></div>
+                            <div style="margin-top:10px; font-size:0.78rem; color:#aaa; line-height:1.4;">
+                                <div>Digital goods are non-refundable where consumed.</div>
+                                <div>No cash-out / not gambling.</div>
+                                <div><a href="/terms" style="color:#ffde00;">Terms</a> | <a href="/privacy" style="color:#ffde00;">Privacy</a></div>
+                                <div>18+ where required by local law.</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -800,6 +817,130 @@
 
     <script>
         let selectedHeroId = null;
+        let storeCatalog = [];
+        let storeEntitlements = { battle_pass: { active: false }, inventory: [] };
+        let arenaInitInProgress = false;
+        let arenaInitRetries = 0;
+        let meHeartbeatTimer = null;
+
+        function toggleStorePanel() {
+            const panel = document.getElementById('store-panel');
+            if (!panel) return;
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+            if (panel.style.display === 'block') refreshStoreData();
+        }
+
+        function fmtUsd(amount) {
+            return `$${Number(amount).toFixed(2)}`;
+        }
+
+        function hasItem(itemKey) {
+            return (storeEntitlements.inventory || []).some(i => i.item_key === itemKey && (i.quantity || 0) > 0);
+        }
+
+        function renderStoreItems() {
+            const wrap = document.getElementById('store-items');
+            if (!wrap) return;
+            if (!storeCatalog.length) {
+                wrap.innerHTML = '<div style="color:#888;">Store is loading...</div>';
+                return;
+            }
+
+            wrap.innerHTML = storeCatalog.map(item => {
+                const owned = item.kind === 'battle_pass'
+                    ? (storeEntitlements.battle_pass && storeEntitlements.battle_pass.active)
+                    : (item.item_key ? hasItem(item.item_key) : false);
+                const ownedText = owned ? '<span style="color:#0f0; font-weight:800;">OWNED</span>' : '';
+                return `
+                    <div style="border:1px solid #333; padding:8px; background:#1b1b1b;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                            <div>
+                                <div style="font-weight:900; color:#ffde00;">${item.name}</div>
+                                <div style="font-size:0.78rem; color:#bbb;">${item.description || ''}</div>
+                            </div>
+                            <div style="text-align:right; min-width:100px;">
+                                <div style="font-weight:900; color:#0ff;">${fmtUsd(item.price_usd)}</div>
+                                <div style="font-size:0.72rem; color:#aaa;">USD</div>
+                            </div>
+                        </div>
+                        <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center;">
+                            <div style="font-size:0.72rem; color:#aaa;">${item.kind.toUpperCase()} ${ownedText}</div>
+                            <button onclick="buyStoreItem('${item.sku}')" style="background:#ffde00; color:#000; border:2px solid #000; padding:5px 9px; font-weight:900; cursor:pointer;">Buy</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function refreshStoreData() {
+            try {
+                const [catalogRes, entRes] = await Promise.all([
+                    fetch('/api/store/catalog'),
+                    fetch('/api/store/entitlements')
+                ]);
+
+                if (catalogRes.ok) {
+                    const cat = await catalogRes.json();
+                    storeCatalog = cat.items || [];
+                }
+                if (entRes.ok) {
+                    storeEntitlements = await entRes.json();
+                }
+                renderStoreItems();
+            } catch (e) {
+                console.error('Store load error', e);
+                showToast('Unable to load store right now.', 'error');
+            }
+        }
+
+        async function buyStoreItem(sku) {
+            try {
+                const res = await fetch('/api/store/initiate-checkout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sku })
+                });
+                const data = await res.json();
+                if (!data.success) {
+                    showToast(data.error || 'Could not start checkout.', 'error');
+                    return;
+                }
+                if (data.authorization_url) {
+                    window.location.href = data.authorization_url;
+                    return;
+                }
+                showToast('Checkout link missing from provider.', 'error');
+            } catch (e) {
+                console.error('Checkout init failed', e);
+                showToast('Checkout request failed.', 'error');
+            }
+        }
+
+        async function resolvePaymentCallbackIfPresent() {
+            const qp = new URLSearchParams(window.location.search);
+            const reference = qp.get('reference') || qp.get('trxref');
+            if (!reference) return;
+            try {
+                const res = await fetch(`/api/store/verify-callback?reference=${encodeURIComponent(reference)}`);
+                const data = await res.json();
+                if (data.success) {
+                    showToast(data.message || 'Purchase completed.', 'success');
+                    const me = await fetch('/api/arena/me');
+                    if (me.ok) {
+                        const user = await me.json();
+                        document.getElementById('display-wallet').innerText = `$${user.wallet_balance.toFixed(2)}`;
+                    }
+                    await refreshStoreData();
+                } else {
+                    showToast(data.error || 'Payment verification failed.', 'error');
+                }
+            } catch (e) {
+                showToast('Could not verify payment callback.', 'error');
+            }
+            const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+            window.history.replaceState({}, document.title, cleanUrl);
+        }
+
 
         function closeBattleView() {
             const view = document.getElementById('battle-view');
@@ -823,16 +964,66 @@
         }
 
         async function init() {
-            const res = await fetch('/api/arena/me');
-            if (res.ok) {
+            if (arenaInitInProgress) return;
+            arenaInitInProgress = true;
+            try {
+                const res = await fetch('/api/arena/me', { cache: 'no-store' });
+
+                if (res.status === 401 || res.status === 403) {
+                    window.location.href = '/arena/login';
+                    return;
+                }
+
+                if (!res.ok) {
+                    arenaInitRetries += 1;
+                    const delayMs = Math.min(8000, 1200 * arenaInitRetries);
+                    showToast('Arena connection issue. Retrying...', 'error');
+                    setTimeout(() => {
+                        arenaInitInProgress = false;
+                        init();
+                    }, delayMs);
+                    return;
+                }
+
                 const user = await res.json();
+                arenaInitRetries = 0;
                 showArena(user);
-            } else {
-                window.location.href = '/arena/login';
+
+                await resolvePaymentCallbackIfPresent();
+                const myHeroes = await loadMyHeroes();
+                const recruitedTemplates = new Set((myHeroes || []).filter(h => h.mercenary_template).map(h => h.mercenary_template));
+                await Promise.all([
+                    loadMercenaries(recruitedTemplates),
+                    loadMarket(),
+                    refreshStoreData(),
+                ]);
+
+                if (!meHeartbeatTimer) {
+                    meHeartbeatTimer = setInterval(async () => {
+                        try {
+                            const ping = await fetch('/api/arena/me', { cache: 'no-store' });
+                            if (ping.status === 401 || ping.status === 403) {
+                                clearInterval(meHeartbeatTimer);
+                                meHeartbeatTimer = null;
+                                window.location.href = '/arena/login';
+                            }
+                        } catch (e) {
+                            // Ignore transient heartbeat errors; do not force page reload.
+                        }
+                    }, 60000);
+                }
+            } catch (e) {
+                arenaInitRetries += 1;
+                const delayMs = Math.min(8000, 1200 * arenaInitRetries);
+                showToast('Network issue while loading Arena. Retrying...', 'error');
+                setTimeout(() => {
+                    arenaInitInProgress = false;
+                    init();
+                }, delayMs);
                 return;
+            } finally {
+                arenaInitInProgress = false;
             }
-            loadMercenaries();
-            loadMarket();
         }
 
         function setAuthFeedback(message = '', isError = true) {
@@ -855,10 +1046,10 @@
         function showArena(user) {
             document.getElementById('arena-auth').style.display = 'none';
             document.getElementById('display-wallet').innerText = `$${user.wallet_balance.toFixed(2)}`;
-            document.getElementById('display-username').innerText = user.username;
+            const titleSuffix = (user.titles && user.titles.length) ? ` [${user.titles[0].replace('title_','').replaceAll('_',' ').toUpperCase()}]` : '';
+            document.getElementById('display-username').innerText = `${user.username}${titleSuffix}`;
             renderAccountActions(user);
             setAuthFeedback('');
-            loadMyHeroes();
         }
 
         async function logoutArena() {
@@ -905,6 +1096,13 @@
                     showArena(data.user);
                     document.getElementById('password').value = '';
                     document.getElementById('confirm-password').value = '';
+                    const myHeroes = await loadMyHeroes();
+                    const recruitedTemplates = new Set((myHeroes || []).filter(h => h.mercenary_template).map(h => h.mercenary_template));
+                    await Promise.all([
+                        loadMercenaries(recruitedTemplates),
+                        loadMarket(),
+                        refreshStoreData(),
+                    ]);
                     setAuthFeedback(type === 'register' ? 'Account created and logged in.' : 'Login successful.', false);
                     return;
                 }
@@ -967,25 +1165,13 @@
             }
         }
 
-        async function loadMercenaries() {
+        async function loadMercenaries(recruitedTemplates = null) {
             try {
                 const res = await fetch('/api/arena/mercenaries');
                 const data = await res.json();
 
-                // Try to get recruited mercenaries
-                let recruitedTemplates = new Set();
-                try {
-                    const myHeroesRes = await fetch('/api/arena/my-heroes');
-                    if (myHeroesRes.ok) {
-                        const myHeroes = await myHeroesRes.json();
-                        recruitedTemplates = new Set(
-                            myHeroes
-                                .filter(h => h.mercenary_template)
-                                .map(h => h.mercenary_template)
-                        );
-                    }
-                } catch (e) {
-                    console.log('Could not load recruited heroes:', e);
+                if (!(recruitedTemplates instanceof Set)) {
+                    recruitedTemplates = new Set();
                 }
 
                 const container = document.getElementById('mercenary-guild');
@@ -1058,6 +1244,7 @@
                 };
                 container.appendChild(div);
             });
+            return data;
         }
 
         async function loadMarket() {
@@ -1082,6 +1269,7 @@
                 `;
                 container.appendChild(div);
             });
+            return data;
         }
 
         async function sellHero(heroId, event) {
@@ -1469,4 +1657,14 @@
 </body>
 
 </html>
+
+
+
+
+
+
+
+
+
+
 

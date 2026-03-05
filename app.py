@@ -1,5 +1,5 @@
 from flask import Flask, render_template, request, jsonify, session, redirect, url_for
-from models import db, Superhero, BattleRecord, User, ArenaHero, ArenaBattleRecord, UserProgress, LoginAuditLog, PasswordResetToken, EconomyLedger, SecurityAuditLog, OAuthIdentity
+from models import db, Superhero, BattleRecord, User, ArenaHero, ArenaBattleRecord, UserProgress, LoginAuditLog, PasswordResetToken, EconomyLedger, SecurityAuditLog, OAuthIdentity, StoreTransaction, UserInventory, UserBattlePass
 from battle_engine import simulate_battle, simulate_team_battle
 from arena_engine import calculate_combat_dna, simulate_arena_fight, calculate_hero_price_by_experience, get_mercenary_guild
 import os
@@ -7,8 +7,10 @@ import random
 import uuid
 import time
 import threading
+from threading import RLock
 import re
 import hashlib
+import hmac
 import json
 import secrets
 import smtplib
@@ -16,7 +18,10 @@ import requests
 from datetime import datetime, timedelta
 from email.message import EmailMessage
 from urllib.parse import urlencode
-from sqlalchemy import text
+from sqlalchemy import text, inspect, or_, case
+from sqlalchemy.exc import IntegrityError
+from werkzeug.exceptions import HTTPException
+import logging
 
 try:
     import redis
@@ -52,18 +57,73 @@ def _env(name, default=None):
 
 _load_local_env_file()
 
-app = Flask(__name__)
-app.secret_key = _env('FLASK_SECRET_KEY', 'super-secret-key-for-arena')  # Needed for sessions
-# Absolute path for the database to ensure consistency
-base_dir = os.path.abspath(os.path.dirname(__file__))
-if os.name == 'nt' and base_dir.startswith('\\?\\'):
-    # SQLAlchemy/SQLite on Windows may fail with extended-length path prefix.
-    base_dir = base_dir[4:]
-db_path = os.path.join(base_dir, 'superheroes.db').replace('\\', '/')
-app.config['SQLALCHEMY_DATABASE_URI'] = f"sqlite:///{db_path}"
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+# Project root normalization is required on Windows when launched from \?\ paths.
+project_root = os.path.abspath(os.path.dirname(__file__))
+if os.name == 'nt':
+    if project_root.startswith('\\\\?\\'):
+        project_root = project_root[4:]
+    if project_root.startswith('\\\\?\\'):
+        project_root = project_root[4:]
 
+os.makedirs(project_root, exist_ok=True)
+
+app = Flask(
+    __name__,
+    template_folder=os.path.join(project_root, 'templates'),
+    static_folder=os.path.join(project_root, 'static'),
+)
+app.secret_key = _env('FLASK_SECRET_KEY', 'super-secret-key-for-arena')  # Needed for sessions
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = _env('SESSION_COOKIE_SECURE', 'false').lower() == 'true'
+
+def _build_database_uri():
+    db_host = _env('DB_HOST')
+    db_port = _env('DB_PORT', '3306')
+    db_user = _env('DB_USER')
+    db_password = _env('DB_PASSWORD')
+    db_name = _env('DB_NAME')
+    if db_host and db_user and db_name:
+        from urllib.parse import quote_plus
+        return (
+            f"mysql+pymysql://{quote_plus(db_user)}:{quote_plus(db_password or '')}"
+            f"@{db_host}:{db_port}/{db_name}?charset=utf8mb4"
+        )
+
+    explicit = _env('DATABASE_URL')
+    if explicit:
+        if explicit.startswith('mysql://'):
+            return explicit.replace('mysql://', 'mysql+pymysql://', 1)
+        return explicit
+
+    db_path = os.path.join(project_root, 'superheroes.db').replace('\\', '/')
+    return f"sqlite:///{db_path}"
+
+
+app.config['SQLALCHEMY_DATABASE_URI'] = _build_database_uri()
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+    'pool_pre_ping': True,
+    'pool_recycle': 280,
+}
+
+logging.basicConfig(
+    level=getattr(logging, _env('LOG_LEVEL', 'INFO').upper(), logging.INFO),
+    format='%(asctime)s %(levelname)s %(name)s %(message)s',
+)
 db.init_app(app)
+
+@app.context_processor
+def inject_static_asset_url():
+    def static_asset(filename):
+        try:
+            asset_path = os.path.join(app.static_folder, filename)
+            version = int(os.path.getmtime(asset_path))
+        except Exception:
+            version = int(time.time())
+        return url_for('static', filename=filename, v=version)
+    return {'static_asset': static_asset}
+
 
 # Arena Matchmaking Queue: stores {queue_id: {"user_id", "hero_id", "bet", "timestamp", "opponent_user_id"}}
 matchmaking_queue = {}
@@ -76,6 +136,86 @@ LOGIN_LOCKOUT_SECONDS = 300
 SESSION_IDLE_TIMEOUT_SECONDS = int(_env('SESSION_IDLE_TIMEOUT_SECONDS', '1800'))
 SESSION_REMEMBER_TIMEOUT_SECONDS = int(_env('SESSION_REMEMBER_TIMEOUT_SECONDS', '1209600'))
 PASSWORD_RESET_EXPIRY_MINUTES = int(_env('PASSWORD_RESET_EXPIRY_MINUTES', '30'))
+STORE_CURRENCY = _env('STORE_CURRENCY', 'USD').upper()
+PAYSTACK_CHARGE_CURRENCY = _env('PAYSTACK_CHARGE_CURRENCY', STORE_CURRENCY).upper()
+USD_TO_PAYSTACK_RATE = float(_env('USD_TO_PAYSTACK_RATE', '130.0'))
+PAYSTACK_BASE_URL = 'https://api.paystack.co'
+PAYSTACK_CALLBACK_URL = _env('PAYSTACK_CALLBACK_URL', f"{_env('APP_BASE_URL', 'http://localhost:5000').rstrip('/')}/arena")
+PAYSTACK_WEBHOOK_SECRET = _env('PAYSTACK_WEBHOOK_SECRET', _env('PAYSTACK_SECRET_KEY', ''))
+
+
+_response_cache = {}
+_response_cache_lock = RLock()
+
+def _cache_get(key):
+    now = time.time()
+    with _response_cache_lock:
+        row = _response_cache.get(key)
+        if not row:
+            return None
+        if row['expires_at'] < now:
+            _response_cache.pop(key, None)
+            return None
+        return row['value']
+
+def _cache_set(key, value, ttl_seconds):
+    with _response_cache_lock:
+        _response_cache[key] = {
+            'value': value,
+            'expires_at': time.time() + max(1, int(ttl_seconds)),
+        }
+
+def _cache_invalidate_prefix(prefix):
+    with _response_cache_lock:
+        for k in list(_response_cache.keys()):
+            if k.startswith(prefix):
+                _response_cache.pop(k, None)
+
+
+STORE_CATALOG = {
+    'credits_500': {
+        'sku': 'credits_500',
+        'name': '500 Arena Credits',
+        'kind': 'credits',
+        'price_usd': 4.99,
+        'credits': 500,
+        'description': 'Top up credits for non-withdrawable Arena gameplay economy.'
+    },
+    'credits_1200': {
+        'sku': 'credits_1200',
+        'name': '1200 Arena Credits',
+        'kind': 'credits',
+        'price_usd': 9.99,
+        'credits': 1200,
+        'description': 'Value bundle credits for regular competitors.'
+    },
+    'cosmic_skin_pack': {
+        'sku': 'cosmic_skin_pack',
+        'name': 'Cosmic Skin Pack',
+        'kind': 'cosmetic',
+        'price_usd': 7.99,
+        'item_key': 'cosmetic_cosmic_skin_pack',
+        'description': 'Exclusive profile badge and hero skin set.'
+    },
+    'battle_pass_s1': {
+        'sku': 'battle_pass_s1',
+        'name': 'Battle Pass Season 1',
+        'kind': 'battle_pass',
+        'price_usd': 12.99,
+        'season_id': 'S1',
+        'duration_days': 30,
+        'description': 'Unlock premium progression track, title, and queue priority.'
+    },
+    'analytics_pro_30d': {
+        'sku': 'analytics_pro_30d',
+        'name': 'Analytics Pro (30 days)',
+        'kind': 'utility',
+        'price_usd': 5.99,
+        'item_key': 'utility_analytics_pro',
+        'duration_days': 30,
+        'description': 'Advanced battle insights and replay analysis tools.'
+    }
+}
 
 _redis_client = None
 
@@ -167,6 +307,189 @@ def _record_ledger(user_id, hero_id, event_type, amount, before, after, note='')
     ))
 
 
+
+def _catalog_item(sku):
+    return STORE_CATALOG.get((sku or '').strip())
+
+
+def _amount_to_cents(price_usd):
+    return int(round(float(price_usd) * 100))
+
+def _charge_amount_minor_units(price_usd):
+    usd_amount = float(price_usd)
+    if PAYSTACK_CHARGE_CURRENCY == 'USD':
+        return _amount_to_cents(usd_amount)
+    converted = usd_amount * USD_TO_PAYSTACK_RATE
+    return int(round(converted * 100))
+
+
+def _catalog_item_for_client(item):
+    out = dict(item)
+    out['display_currency'] = STORE_CURRENCY
+    out['checkout_currency'] = PAYSTACK_CHARGE_CURRENCY
+    if PAYSTACK_CHARGE_CURRENCY == 'USD':
+        out['checkout_price'] = round(float(item['price_usd']), 2)
+    else:
+        out['checkout_price'] = round(float(item['price_usd']) * USD_TO_PAYSTACK_RATE, 2)
+    return out
+def _friendly_paystack_error(body, fallback='Checkout initialization failed.'):
+    if not isinstance(body, dict):
+        return fallback
+    message = (body.get('message') or '').strip()
+    code = (body.get('code') or '').strip().lower()
+    if code == 'unsupported_currency':
+        return (
+            f"Currency '{PAYSTACK_CHARGE_CURRENCY}' is not enabled on this Paystack account. "
+            "Set PAYSTACK_CHARGE_CURRENCY in .env to a supported currency for your account and retry."
+        )
+    return message or fallback
+
+
+def _user_active_battle_pass(user_id):
+    row = UserBattlePass.query.filter_by(user_id=user_id, active=True).first()
+    if not row:
+        return None
+    if row.expires_at and row.expires_at < datetime.utcnow():
+        row.active = False
+        db.session.commit()
+        return None
+    return row
+
+
+def _upsert_inventory(user_id, item_key, item_type, quantity=1, metadata_obj=None):
+    row = UserInventory.query.filter_by(user_id=user_id, item_key=item_key).with_for_update().first()
+    if row:
+        row.quantity += quantity
+        if metadata_obj is not None:
+            row.metadata_json = json.dumps(metadata_obj)
+        return row
+    row = UserInventory(
+        user_id=user_id,
+        item_key=item_key,
+        item_type=item_type,
+        quantity=max(1, quantity),
+        metadata_json=json.dumps(metadata_obj or {}),
+    )
+    db.session.add(row)
+    return row
+
+
+def _fulfill_store_transaction(tx, provider_payload=None):
+    tx_id = tx.id if isinstance(tx, StoreTransaction) else int(tx)
+
+    for attempt in range(2):
+        try:
+            locked_tx = StoreTransaction.query.filter_by(id=tx_id).with_for_update().first()
+            if not locked_tx:
+                return False
+            if locked_tx.fulfilled:
+                return True
+
+            item = _catalog_item(locked_tx.sku)
+            if not item:
+                locked_tx.status = 'failed_unknown_sku'
+                locked_tx.provider_payload = json.dumps(provider_payload or {})[:5000]
+                db.session.commit()
+                return False
+
+            user = User.query.filter_by(id=locked_tx.user_id).with_for_update().first()
+            if not user:
+                locked_tx.status = 'failed_unknown_user'
+                locked_tx.provider_payload = json.dumps(provider_payload or {})[:5000]
+                db.session.commit()
+                return False
+
+            before = user.wallet_balance
+            amount_applied = 0.0
+            now = datetime.utcnow()
+
+            if item['kind'] == 'credits':
+                amount_applied = float(item.get('credits', 0))
+                user.wallet_balance = round(user.wallet_balance + amount_applied, 2)
+                _record_ledger(
+                    user.id,
+                    None,
+                    'store_credit_topup',
+                    amount_applied,
+                    before,
+                    user.wallet_balance,
+                    note=f"{item['name']} ({STORE_CURRENCY})",
+                )
+            elif item['kind'] == 'cosmetic':
+                _upsert_inventory(user.id, item['item_key'], 'cosmetic', quantity=1, metadata_obj={'sku': item['sku']})
+                _upsert_inventory(user.id, 'badge_supporter', 'badge', quantity=1, metadata_obj={'source': item['sku']})
+            elif item['kind'] == 'battle_pass':
+                current = UserBattlePass.query.filter_by(user_id=user.id).with_for_update().first()
+                expiry = now + timedelta(days=int(item.get('duration_days', 30)))
+                if current:
+                    current.season_id = item.get('season_id', 'S1')
+                    current.tier = 'premium'
+                    current.active = True
+                    current.started_at = now
+                    current.expires_at = expiry
+                else:
+                    db.session.add(UserBattlePass(
+                        user_id=user.id,
+                        season_id=item.get('season_id', 'S1'),
+                        tier='premium',
+                        active=True,
+                        started_at=now,
+                        expires_at=expiry,
+                    ))
+                _upsert_inventory(user.id, 'title_elite_contender', 'title', quantity=1, metadata_obj={'source': item['sku']})
+            elif item['kind'] == 'utility':
+                expiry = now + timedelta(days=int(item.get('duration_days', 30)))
+                _upsert_inventory(
+                    user.id,
+                    item['item_key'],
+                    'utility',
+                    quantity=1,
+                    metadata_obj={'expires_at': expiry.isoformat(), 'sku': item['sku']},
+                )
+            else:
+                locked_tx.status = 'failed_unsupported_kind'
+                locked_tx.provider_payload = json.dumps(provider_payload or {})[:5000]
+                db.session.commit()
+                return False
+
+            locked_tx.status = 'success'
+            locked_tx.fulfilled = True
+            locked_tx.provider_payload = json.dumps(provider_payload or {})[:5000]
+            db.session.commit()
+            return True
+
+        except IntegrityError:
+            db.session.rollback()
+            if attempt == 1:
+                app.logger.warning('Store fulfillment integrity collision on tx_id=%s', tx_id)
+                return False
+        except Exception:
+            db.session.rollback()
+            app.logger.exception('Store fulfillment failed for tx_id=%s', tx_id)
+            return False
+
+    return False
+
+
+def _paystack_headers():
+    secret = _env('PAYSTACK_SECRET_KEY', '')
+    return {
+        'Authorization': f'Bearer {secret}',
+        'Content-Type': 'application/json',
+    }
+
+
+def _paystack_verify(reference):
+    resp = requests.get(f"{PAYSTACK_BASE_URL}/transaction/verify/{reference}", headers=_paystack_headers(), timeout=20)
+    return resp.status_code, resp.json() if resp.content else {}
+
+
+def _paystack_signature_valid(raw_body, signature):
+    if not PAYSTACK_WEBHOOK_SECRET:
+        return False
+    expected = hmac.new(PAYSTACK_WEBHOOK_SECRET.encode('utf-8'), raw_body, hashlib.sha512).hexdigest()
+    return hmac.compare_digest(expected, signature or '')
+
 def _top_dna_factors(hero1, hero2):
     dna1 = calculate_combat_dna(hero1)
     dna2 = calculate_combat_dna(hero2)
@@ -242,18 +565,61 @@ def _send_password_reset_email(to_email, reset_token, username_hint=None):
 
 
 def _ensure_auth_schema():
-    # Lightweight migration for existing DBs that were created before `users.email` existed.
+    """Best-effort runtime schema alignment for auth-critical columns across SQLite/MySQL."""
     try:
-        db.session.execute(text("ALTER TABLE users ADD COLUMN email VARCHAR(255)"))
-        db.session.commit()
+        engine = db.engine
+        inspector = inspect(engine)
+        cols = {col.get('name') for col in inspector.get_columns('users')}
+        dialect = engine.dialect.name.lower()
     except Exception:
         db.session.rollback()
+        return
 
+    def run_sql(sql):
+        try:
+            db.session.execute(text(sql))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+
+    if 'email' not in cols:
+        if dialect == 'mysql':
+            run_sql("ALTER TABLE users ADD COLUMN email VARCHAR(255) NULL")
+        else:
+            run_sql("ALTER TABLE users ADD COLUMN email VARCHAR(255)")
+
+    if 'password_hash' not in cols:
+        if dialect == 'mysql':
+            run_sql("ALTER TABLE users ADD COLUMN password_hash VARCHAR(255) NULL")
+        else:
+            run_sql("ALTER TABLE users ADD COLUMN password_hash VARCHAR(255)")
+
+    if 'wallet_balance' not in cols:
+        if dialect == 'mysql':
+            run_sql("ALTER TABLE users ADD COLUMN wallet_balance DOUBLE NULL DEFAULT 200")
+        else:
+            run_sql("ALTER TABLE users ADD COLUMN wallet_balance FLOAT DEFAULT 200")
+
+    # Refresh columns after potential ALTERs.
     try:
-        db.session.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email ON users (email)"))
-        db.session.commit()
+        cols = {col.get('name') for col in inspect(db.engine).get_columns('users')}
     except Exception:
-        db.session.rollback()
+        cols = set()
+
+    # Backfill hash from legacy `password` column when present.
+    if 'password_hash' in cols and 'password' in cols:
+        run_sql("UPDATE users SET password_hash = password WHERE (password_hash IS NULL OR password_hash = '') AND password IS NOT NULL")
+
+    # Ensure wallet values are populated.
+    if 'wallet_balance' in cols:
+        run_sql("UPDATE users SET wallet_balance = 200 WHERE wallet_balance IS NULL")
+
+    # Unique email index where supported. Ignore failures due to duplicates/old engines.
+    if 'email' in cols:
+        if dialect == 'mysql':
+            run_sql("CREATE UNIQUE INDEX uq_users_email ON users (email)")
+        else:
+            run_sql("CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email ON users (email)")
 def _queue_state_eta_seconds():
     rc = _get_redis_client()
     if not rc:
@@ -515,7 +881,8 @@ def enforce_session_timeout():
         session.clear()
         return
 
-    session['last_seen'] = now
+    if now - last_seen >= 30:
+        session['last_seen'] = now
 
 @app.route('/')
 def index():
@@ -687,6 +1054,14 @@ def admin_page():
 def about():
     return render_template('about.html')
 
+@app.route('/terms')
+def terms_page():
+    return render_template('terms.html')
+
+@app.route('/privacy')
+def privacy_page():
+    return render_template('privacy.html')
+
 @app.route('/creator')
 def creator():
     return render_template('creator.html')
@@ -697,24 +1072,52 @@ def analytics_page():
 
 @app.route('/api/search')
 def search_heroes():
-    query = request.args.get('q', '')
+    query = (request.args.get('q', '') or '').strip()
     if len(query) < 2:
         return jsonify([])
-    
-    heroes = Superhero.query.filter(Superhero.name.ilike(f'%{query}%')).limit(10).all()
-    return jsonify([hero.to_dict() for hero in heroes])
+
+    q = query.lower()
+    cache_key = f"search:{q}"
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return jsonify(cached)
+
+    starts = f"{query}%"
+    contains = f"%{query}%"
+    heroes = (
+        Superhero.query
+        .filter(or_(Superhero.name.ilike(starts), Superhero.name.ilike(contains)))
+        .order_by(case((Superhero.name.ilike(starts), 0), else_=1), Superhero.name.asc())
+        .limit(12)
+        .all()
+    )
+    payload = [hero.to_dict() for hero in heroes]
+    _cache_set(cache_key, payload, ttl_seconds=90)
+    return jsonify(payload)
 
 @app.route('/api/all-heroes')
 def all_heroes():
-    # Only return official heroes for the main roster
+    cache_key = 'heroes:official'
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return jsonify(cached)
+
     heroes = Superhero.query.filter(Superhero.publisher != 'Custom').all()
-    return jsonify([hero.to_dict() for hero in heroes])
+    payload = [hero.to_dict() for hero in heroes]
+    _cache_set(cache_key, payload, ttl_seconds=300)
+    return jsonify(payload)
 
 @app.route('/api/custom-heroes')
 def get_custom_heroes():
-    # Return user-created heroes for the "My Archive" page
+    cache_key = 'heroes:custom'
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return jsonify(cached)
+
     heroes = Superhero.query.filter(Superhero.publisher == 'Custom').all()
-    return jsonify([hero.to_dict() for hero in heroes])
+    payload = [hero.to_dict() for hero in heroes]
+    _cache_set(cache_key, payload, ttl_seconds=60)
+    return jsonify(payload)
 
 @app.route('/api/delete-hero/<int:hero_id>', methods=['DELETE'])
 def delete_hero(hero_id):
@@ -726,6 +1129,7 @@ def delete_hero(hero_id):
     
     db.session.delete(hero)
     db.session.commit()
+    _cache_invalidate_prefix('heroes:')
     return jsonify({"success": True})
 
 @app.route('/api/battle', methods=['POST'])
@@ -827,10 +1231,11 @@ def create_hero():
             alignment=data.get('alignment', 'good'),
             weaknesses=data.get('weaknesses', ''),
             strengths=data.get('strengths', ''),
-            feats=data.get('feats', '')
+            feats=data.get('feats', ''),
         )
         db.session.add(new_hero)
         db.session.commit()
+        _cache_invalidate_prefix('heroes:')
         return jsonify({"success": True, "hero": new_hero.to_dict()})
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 400
@@ -1036,23 +1441,286 @@ def arena_reset_password():
     return jsonify({"success": True, "message": "Password has been reset. You can now log in."})
 
 
+
+@app.route('/api/store/catalog')
+def store_catalog():
+    return jsonify({
+        'currency': STORE_CURRENCY,
+        'items': [_catalog_item_for_client(it) for it in STORE_CATALOG.values()],
+        'checkout_currency': PAYSTACK_CHARGE_CURRENCY,
+        'usd_to_checkout_rate': USD_TO_PAYSTACK_RATE,
+        'terms': [
+            'Digital goods are non-refundable where consumed.',
+            'No cash-out. No conversion of credits to real money.',
+            'Arena purchases are for entertainment and progression, not gambling.',
+            'Users must be 18+ where required by local law.',
+        ]
+    })
+
+
+@app.route('/api/store/entitlements')
+def store_entitlements():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'error': 'Unauthorized'}), 401
+
+    bp = _user_active_battle_pass(user_id)
+    items = UserInventory.query.filter_by(user_id=user_id).all()
+    inventory = []
+    for it in items:
+        inventory.append({
+            'item_key': it.item_key,
+            'item_type': it.item_type,
+            'quantity': it.quantity,
+            'metadata': json.loads(it.metadata_json or '{}') if it.metadata_json else {}
+        })
+
+    return jsonify({
+        'battle_pass': {
+            'active': bool(bp),
+            'season_id': bp.season_id if bp else None,
+            'expires_at': bp.expires_at.isoformat() if bp and bp.expires_at else None,
+        },
+        'inventory': inventory,
+    })
+
+
+@app.route('/api/store/initiate-checkout', methods=['POST'])
+def store_initiate_checkout():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 401
+
+    user = User.query.get(user_id)
+    if not user or not user.email:
+        return jsonify({'success': False, 'error': 'A verified account email is required for checkout.'}), 400
+
+    paystack_secret = _env('PAYSTACK_SECRET_KEY')
+    if not paystack_secret:
+        return jsonify({'success': False, 'error': 'Payments are not configured yet.'}), 503
+
+    data = request.get_json(silent=True) or {}
+    sku = (data.get('sku') or '').strip()
+    item = _catalog_item(sku)
+    if not item:
+        return jsonify({'success': False, 'error': 'Unknown store item.'}), 400
+
+    amount_cents = _charge_amount_minor_units(item['price_usd'])
+    reference = f"shb_{uuid.uuid4().hex[:20]}"
+
+    tx = StoreTransaction(
+        user_id=user.id,
+        provider='paystack',
+        reference=reference,
+        sku=item['sku'],
+        currency=PAYSTACK_CHARGE_CURRENCY,
+        amount_cents=amount_cents,
+        status='pending',
+        fulfilled=False,
+    )
+    db.session.add(tx)
+    db.session.commit()
+
+    payload = {
+        'email': user.email,
+        'amount': amount_cents,
+        'currency': PAYSTACK_CHARGE_CURRENCY,
+        'reference': reference,
+        'callback_url': PAYSTACK_CALLBACK_URL,
+        'metadata': {
+            'user_id': user.id,
+            'username': user.username,
+            'sku': item['sku'],
+            'type': item['kind'],
+            'display_currency': STORE_CURRENCY,
+            'display_price_usd': float(item['price_usd']),
+            'checkout_currency': PAYSTACK_CHARGE_CURRENCY,
+            'checkout_price': round(amount_cents / 100.0, 2),
+        }
+    }
+
+    try:
+        resp = requests.post(f"{PAYSTACK_BASE_URL}/transaction/initialize", headers=_paystack_headers(), json=payload, timeout=20)
+        body = resp.json() if resp.content else {}
+    except Exception as exc:
+        tx.status = 'init_failed'
+        tx.provider_payload = json.dumps({'error': str(exc)})[:5000]
+        db.session.commit()
+        return jsonify({'success': False, 'error': 'Unable to start checkout. Try again.'}), 502
+
+    if resp.status_code >= 300 or not body.get('status'):
+        tx.status = 'init_failed'
+        tx.provider_payload = json.dumps(body)[:5000]
+        db.session.commit()
+        return jsonify({'success': False, 'error': _friendly_paystack_error(body)}), 502
+
+    tx.status = 'initialized'
+    tx.provider_payload = json.dumps(body)[:5000]
+    db.session.commit()
+
+    return jsonify({
+        'success': True,
+        'reference': reference,
+        'authorization_url': body.get('data', {}).get('authorization_url'),
+        'access_code': body.get('data', {}).get('access_code'),
+    })
+
+
+@app.route('/api/store/verify-callback')
+def store_verify_callback():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 401
+
+    reference = (request.args.get('reference') or request.args.get('trxref') or '').strip()
+    if not reference:
+        return jsonify({'success': False, 'error': 'Missing payment reference.'}), 400
+
+    tx = StoreTransaction.query.filter_by(reference=reference).first()
+    if not tx:
+        return jsonify({'success': False, 'error': 'Payment reference not found.'}), 404
+    if tx.user_id != user_id:
+        return jsonify({'success': False, 'error': 'Forbidden'}), 403
+
+    if tx.fulfilled:
+        return jsonify({'success': True, 'message': 'Payment already applied.', 'status': tx.status})
+
+    code, body = _paystack_verify(reference)
+    if code >= 300 or not body.get('status'):
+        tx.status = 'verify_failed'
+        tx.provider_payload = json.dumps(body)[:5000]
+        db.session.commit()
+        return jsonify({'success': False, 'error': 'Could not verify payment.'}), 502
+
+    data = body.get('data') or {}
+    paid_ok = data.get('status') == 'success'
+    amount_ok = int(data.get('amount') or 0) == int(tx.amount_cents)
+    currency_ok = (data.get('currency') or '').upper() == tx.currency.upper()
+
+    if not paid_ok or not amount_ok or not currency_ok:
+        tx.status = 'verify_mismatch'
+        tx.provider_payload = json.dumps(body)[:5000]
+        db.session.commit()
+        return jsonify({'success': False, 'error': 'Payment verification mismatch.'}), 400
+
+    _fulfill_store_transaction(tx, provider_payload=body)
+    return jsonify({'success': True, 'message': 'Purchase completed successfully.'})
+
+
+@app.route('/api/payments/paystack/webhook', methods=['POST'])
+def paystack_webhook():
+    raw_body = request.get_data() or b''
+    signature = request.headers.get('x-paystack-signature', '')
+    if not _paystack_signature_valid(raw_body, signature):
+        return jsonify({'success': False, 'error': 'Invalid signature'}), 401
+
+    payload = request.get_json(silent=True) or {}
+    event = payload.get('event')
+    data = payload.get('data') or {}
+    reference = data.get('reference')
+
+    if event != 'charge.success' or not reference:
+        return jsonify({'success': True})
+
+    tx = StoreTransaction.query.filter_by(reference=reference).first()
+    if not tx:
+        return jsonify({'success': True})
+
+    if tx.fulfilled:
+        return jsonify({'success': True})
+
+    paid_ok = (data.get('status') == 'success')
+    amount_ok = int(data.get('amount') or 0) == int(tx.amount_cents)
+    currency_ok = (data.get('currency') or '').upper() == tx.currency.upper()
+
+    if paid_ok and amount_ok and currency_ok:
+        _fulfill_store_transaction(tx, provider_payload=payload)
+    else:
+        tx.status = 'webhook_mismatch'
+        tx.provider_payload = json.dumps(payload)[:5000]
+        db.session.commit()
+
+    return jsonify({'success': True})
+
+
+@app.route('/api/arena/premium-insights')
+def arena_premium_insights():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'error': 'Unauthorized'}), 401
+
+    bp = _user_active_battle_pass(user_id)
+    has_analytics = UserInventory.query.filter_by(user_id=user_id, item_key='utility_analytics_pro').first() is not None
+    if not bp and not has_analytics:
+        return jsonify({'error': 'Premium access required'}), 403
+
+    recent = ArenaBattleRecord.query.order_by(ArenaBattleRecord.timestamp.desc()).limit(50).all()
+    return jsonify({
+        'summary': {
+            'matches_analyzed': len(recent),
+            'insight': 'Focus on Combat + Durability builds for consistent ranked gains this week.'
+        },
+        'coaching_tips': [
+            'Prioritize heroes with balanced Combat and Durability for lower variance outcomes.',
+            'Use smaller stakes when testing new builds to protect long-term rank progression.',
+            'Review your last 5 losses and adjust for the top repeated disadvantage stat.'
+        ]
+    })
+
+
+@app.route('/api/arena/social-hub')
+def arena_social_hub():
+    user_id = session.get('user_id')
+    if not user_id:
+        return jsonify({'error': 'Unauthorized'}), 401
+
+    progress = _get_or_create_progress(user_id)
+    return jsonify({
+        'rivals': [],
+        'clans': [],
+        'tournaments': [
+            {'name': 'Weekend Clash Cup', 'entry': 'Free', 'reward': 'Sponsored fixed prizes (non-wager).'}
+        ],
+        'rank': {'tier': progress.rank_tier, 'points': progress.rank_points},
+        'spectator_mode': {'available': True},
+        'shareable_battle_card': {'available': True}
+    })
+
 @app.route('/api/arena/me')
 def arena_me():
     user_id = session.get('user_id')
     if not user_id:
         return jsonify({"error": "Not logged in"}), 401
+
     user = User.query.get(user_id)
     if not user:
         session.clear()
         return jsonify({"error": "Not logged in"}), 401
+
     progress = _get_or_create_progress(user.id)
-    return jsonify({**user.to_dict(), "rank": progress.rank_tier, "rank_points": progress.rank_points})
+    battle_pass = _user_active_battle_pass(user.id)
+    inv = UserInventory.query.filter(UserInventory.user_id == user.id, UserInventory.item_type.in_(['title', 'badge'])).all()
+    titles = [r for r in inv if r.item_type == 'title']
+    badges = [r for r in inv if r.item_type == 'badge']
+
+    return jsonify({
+        **user.to_dict(),
+        "rank": progress.rank_tier,
+        "rank_points": progress.rank_points,
+        "battle_pass_active": bool(battle_pass),
+        "battle_pass_expires_at": battle_pass.expires_at.isoformat() if battle_pass and battle_pass.expires_at else None,
+        "queue_priority": bool(battle_pass),
+        "titles": [t.item_key for t in titles],
+        "badges": [b.item_key for b in badges],
+    })
+
 
 @app.route('/api/arena/create-hero', methods=['POST'])
 def arena_create_hero():
     user_id = session.get('user_id')
-    if not user_id: return jsonify({"error": "Unauthorized"}), 401
-    
+    if not user_id:
+        return jsonify({"error": "Unauthorized"}), 401
+
     data = request.json
     try:
         new_hero = ArenaHero(
@@ -1068,10 +1736,11 @@ def arena_create_hero():
             feats=data.get('feats', ''),
             weaknesses=data.get('weaknesses', ''),
             dna_seed=str(uuid.uuid4())[:8],
-            is_boss=False
+            is_boss=False,
         )
         db.session.add(new_hero)
         db.session.commit()
+        _cache_invalidate_prefix('arena:market')
         return jsonify({"success": True, "hero": new_hero.to_dict()})
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 400
@@ -1247,6 +1916,7 @@ def arena_matchmake_start():
 
     queue_id = str(uuid.uuid4())
     now = time.time()
+    has_priority = _user_active_battle_pass(user_id) is not None
     entry = {
         "user_id": user_id,
         "hero_id": my_hero_id,
@@ -1254,6 +1924,7 @@ def arena_matchmake_start():
         "timestamp": now,
         "status": "waiting",
         "result_payload": None,
+        "queue_priority": 1 if has_priority else 0,
     }
     _queue_put(queue_id, entry)
 
@@ -1427,7 +2098,7 @@ def arena_matchmake_status(queue_id):
 
     candidates = _queue_waiting_candidates(queue_id, user_id, now)
     if candidates:
-        candidates.sort(key=lambda item: item[0])
+        candidates.sort(key=lambda item: (-(item[1].get("queue_priority", 0)), item[1].get("timestamp", now), item[0]))
         opponent_queue_id, opponent_entry = candidates[0]
         leader_id = min(queue_id, opponent_queue_id)
 
@@ -1544,8 +2215,15 @@ def arena_my_heroes():
 @app.route('/api/arena/all-heroes-market')
 def arena_all_heroes_market():
     """Get all heroes available for sale (price > 0)"""
+    cache_key = 'arena:market'
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return jsonify(cached)
+
     heroes_for_sale = ArenaHero.query.filter(ArenaHero.price > 0, ArenaHero.is_boss == False).all()
-    return jsonify([h.to_dict() for h in heroes_for_sale])
+    payload = [h.to_dict() for h in heroes_for_sale]
+    _cache_set(cache_key, payload, ttl_seconds=5)
+    return jsonify(payload)
 
 @app.route('/api/arena/sell-hero/<int:hero_id>', methods=['POST'])
 def arena_sell_hero(hero_id):
@@ -1562,6 +2240,7 @@ def arena_sell_hero(hero_id):
     hero.price = price
     _record_ledger(user_id, hero.id, 'sell_listed', 0.0, User.query.get(user_id).wallet_balance, User.query.get(user_id).wallet_balance, note=f'Listed at ${price:.2f}')
     db.session.commit()
+    _cache_invalidate_prefix('arena:market')
     return jsonify({"success": True, "message": f"Hero listed for sale at ${price:.2f}"})
 
 @app.route('/api/arena/buy-hero/<int:hero_id>', methods=['POST'])
@@ -1596,6 +2275,7 @@ def arena_buy_hero(hero_id):
     _record_ledger(user.id, hero.id, 'buy_hero', -price_paid, user_before, user.wallet_balance, note=f'Bought from {seller.username}')
     _record_ledger(seller.id, hero.id, 'sell_hero', price_paid, seller_before, seller.wallet_balance, note=f'Sold to {user.username}')
     db.session.commit()
+    _cache_invalidate_prefix('arena:market')
     return jsonify({"success": True, "message": f"Purchased {hero.name} for ${price_paid:.2f}"})
 
 @app.route('/api/arena/unlist-hero/<int:hero_id>', methods=['POST'])
@@ -1610,12 +2290,19 @@ def arena_unlist_hero(hero_id):
     
     hero.price = 0
     db.session.commit()
+    _cache_invalidate_prefix('arena:market')
     return jsonify({"success": True, "message": "Hero unlisted from sale"})
 
 @app.route('/api/arena/mercenaries')
 def arena_mercenaries():
     """Get list of pre-generated heroes available for quick recruitment"""
-    return jsonify(get_mercenary_guild())
+    cache_key = 'arena:mercenaries'
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return jsonify(cached)
+    payload = get_mercenary_guild()
+    _cache_set(cache_key, payload, ttl_seconds=300)
+    return jsonify(payload)
 
 @app.route('/api/arena/recruit-mercenary', methods=['POST'])
 def arena_recruit_mercenary():
@@ -1669,6 +2356,7 @@ def arena_recruit_mercenary():
     db.session.add(new_hero)
     db.session.commit()
     
+    _cache_invalidate_prefix('arena:market')
     return jsonify({"success": True, "hero": new_hero.to_dict()})
 
 @app.route('/api/arena/hero-price/<int:hero_id>')
@@ -1699,6 +2387,7 @@ def arena_auto_price_hero(hero_id):
     price = calculate_hero_price_by_experience(hero.experience)
     hero.price = price
     db.session.commit()
+    _cache_invalidate_prefix('arena:market')
     
     return jsonify({"success": True, "price": price, "message": f"Hero listed at ${price}"})
 
@@ -1711,17 +2400,22 @@ def arena_stats():
 
     top_heroes = ArenaHero.query.filter_by(is_boss=False).order_by(ArenaHero.experience.desc()).limit(10).all()
     top_players = User.query.filter_by(is_admin=False).order_by(User.wallet_balance.desc()).limit(10).all()
-    top_ranked = UserProgress.query.order_by(UserProgress.rank_points.desc()).limit(10).all()
+    ranked_rows = (
+        db.session.query(User.username, UserProgress.rank_tier, UserProgress.rank_points)
+        .join(User, User.id == UserProgress.user_id)
+        .order_by(UserProgress.rank_points.desc())
+        .limit(10)
+        .all()
+    )
 
-    ranked_payload = []
-    for p_row in top_ranked:
-        u = User.query.get(p_row.user_id)
-        if u:
-            ranked_payload.append({
-                "username": u.username,
-                "rank_tier": p_row.rank_tier,
-                "rank_points": p_row.rank_points,
-            })
+    ranked_payload = [
+        {
+            "username": r.username,
+            "rank_tier": r.rank_tier,
+            "rank_points": r.rank_points,
+        }
+        for r in ranked_rows
+    ]
 
     return jsonify({
         "total_battles": total_battles,
@@ -1754,7 +2448,6 @@ def arena_profile(username):
 
     return jsonify({
         "username": user.username,
-        "wallet_balance": user.wallet_balance,
         "rank_tier": progress.rank_tier,
         "rank_points": progress.rank_points,
         "heroes": [h.to_dict() for h in heroes],
@@ -1858,12 +2551,96 @@ def admin_delete_boss(boss_id):
         db.session.commit()
     return jsonify({"success": True})
 
+
+@app.route('/api/admin/store-transactions')
+def admin_store_transactions():
+    user_id = session.get('user_id')
+    user = User.query.get(user_id)
+    if not user or not user.is_admin:
+        return jsonify({'error': 'Unauthorized'}), 403
+
+    rows = StoreTransaction.query.order_by(StoreTransaction.created_at.desc()).limit(200).all()
+    payload = []
+    for r in rows:
+        provider_message = None
+        if r.provider_payload:
+            try:
+                provider_message = (json.loads(r.provider_payload) or {}).get('message')
+            except Exception:
+                provider_message = None
+        payload.append({
+            'id': r.id,
+            'user_id': r.user_id,
+            'provider': r.provider,
+            'reference': r.reference,
+            'sku': r.sku,
+            'currency': r.currency,
+            'amount_cents': r.amount_cents,
+            'status': r.status,
+            'fulfilled': r.fulfilled,
+            'created_at': r.created_at.isoformat() if r.created_at else None,
+            'updated_at': r.updated_at.isoformat() if r.updated_at else None,
+            'provider_message': provider_message,
+        })
+    return jsonify(payload)
+
+@app.after_request
+def add_security_headers(response):
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    response.headers['Cache-Control'] = 'no-store' if request.path.startswith('/api/') else response.headers.get('Cache-Control', 'no-cache')
+    return response
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(exc):
+    trace_id = uuid.uuid4().hex[:12]
+    app.logger.exception('Unhandled exception trace_id=%s path=%s', trace_id, request.path)
+    if request.path.startswith('/api/'):
+        return jsonify({'success': False, 'error': 'Internal server error.', 'trace_id': trace_id}), 500
+    return render_template('error.html', trace_id=trace_id), 500
 with app.app_context():
     db.create_all()
     _ensure_auth_schema()
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    debug_mode = _env('FLASK_DEBUG', 'false').lower() == 'true'
+    app.run(debug=debug_mode, host='0.0.0.0', port=int(_env('PORT', '5000')))
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
